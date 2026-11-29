@@ -37,7 +37,7 @@
             $this->setAttribute($output->data);
 
             $config = $oUpgletyleModel->getModulePartConfig($this->module_srl);
-            if($config && count($config)) {
+            if($config) {
                 foreach($config as $key => $val) {
                     $this->add($key, $val);
                 }

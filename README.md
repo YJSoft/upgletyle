@@ -10,3 +10,14 @@ Upgletyle Blogging Tool
 
 ### 설치위치
 /XE설치위치/modules/upgletyle/
+
+
+### XE 비공식 패치판 0.1.5
+
+이 저장소의 `xe` 브랜치는 UPGLE의 업글타일 0.1.4에서 분기했습니다. YJSoft가 PHP 5.3~8.4 호환성과 XE의 사이트 번호 기반 분양·관리 동작을 정비했습니다. [원본 업글타일](https://github.com/upgle/upgletyle/tree/5ab0d91d9a0f77c968efd3b8e12303232fce1831)
+
+가상사이트 관리가 반영된 XE 코어 master에서 `modules/upgletyle`에 설치하고 관리자에서 모듈 업데이트를 실행하세요. 로컬 블로그, VID형 블로그, 도메인형 블로그를 지원합니다. 기존 블로그의 글과 사이트 번호는 그대로 사용합니다. [XE 코어](https://github.com/YJSoft/xe-core/tree/master)
+
+공개 화면은 모듈에 설치된 스킨을 사용합니다. 이전 버전에서 웹 편집한 스킨은 파일을 백업한 뒤 운영자가 내용을 확인하고 `modules/upgletyle/custom_skins/<모듈 번호>/`에 설치하면 같은 블로그에 적용됩니다. 기존 첨부 파일의 URL은 유지됩니다. 최고관리자의 웹 템플릿 편집은 이 블로그 전용 디렉터리에 쓰기 권한이 있을 때 사용할 수 있습니다.
+
+원본의 GPLv2 본문은 LICENSE에, 기반이 된 XE-Textyle의 저작권 및 LGPL 고지는 LICENSE-Textyle에 보존했습니다. [XE-Textyle 원본](https://github.com/xpressengine/xe-module-textyle/tree/8f7c54889c9a242cf8110f4cd0927950dfa89c0e)

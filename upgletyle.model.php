@@ -115,9 +115,9 @@
 
             require_once($this->module_path.'libs/publishObject.class.php');
 
-            if(!isset($objects[$document_srl])) $objects[$document_srl] = new publishObject($module_srl, $document_srl);
+            if(!isset($objects[$module_srl][$document_srl])) $objects[$module_srl][$document_srl] = new publishObject($module_srl, $document_srl);
 
-            return $objects[$document_srl];
+            return $objects[$module_srl][$document_srl];
         }
 
         /**
@@ -384,19 +384,33 @@
             return sprintf("./files/attach/upgletyle/%s",getNumberingPath($module_srl));
         }
 
-        function checkUpgletylePath($module_srl, $skin = null) {
-            $path = $this->getUpgletylePath($module_srl);
-            if(!file_exists($path)){
-                $oUpgletyleController = &getController('upgletyle');
-                $oUpgletyleController->resetSkin($module_srl, $skin);
-            }
-            return true;
+        // Executable templates are installed by the operator. Keep historical attachments at their original URLs.
+        function getInstalledSkinPath($id, $preview = null) {
+            if(!VirtualSite::validNumber($id) || !$id) return false;
+            $module = getModel('module')->getModuleInfoByModuleSrl($id);
+            if(!$module || $module->module !== 'upgletyle') return false;
+            $private = $this->module_path.'custom_skins/'.(int)$id.'/';
+            if($preview === null && is_file($private.'upgletyle.html')) return $private;
+            $skin = $preview === null ? $module->skin : $preview;
+            if(is_string($skin) && preg_match('/^[a-z0-9_-]+$/iD',$skin) && is_file($this->module_path.'skins/'.$skin.'/upgletyle.html'))
+                return $this->module_path.'skins/'.$skin.'/';
+            return $preview === null ? $this->module_path.'skins/'.$this->skin.'/' : false;
+        }
+
+        /** Only the installation administrator may start a per-blog template override. */
+        function getEditableSkinPath($id) {
+            if(!VirtualSite::administrator(true)) return false;
+            $source = $this->getInstalledSkinPath($id);
+            if(!$source) return false;
+            $target = $this->module_path.'custom_skins/'.(int)$id.'/';
+            if($source !== $target) FileHandler::copyDir($source,$target);
+            if(!is_file($target.'upgletyle.html') || !is_writable($target)) return false;
+            return $target;
         }
 
         function getUpgletyleUserSkinFileList($module_srl){
-            $skin_path = $this->getUpgletylePath($module_srl);
-            $skin_file_list = FileHandler::readDir($skin_path,'/(\.html|\.htm|\.css)$/');
-            return $skin_file_list;
+            $path = $this->getInstalledSkinPath($module_srl);
+            return $path ? FileHandler::readDir($path,'/\.(html?|css)$/iD') : array();
         }
 
         function getUpgletyleAPITest() {
@@ -425,6 +439,7 @@
 
         function getBlogApiService($args=null){
             $srl = Context::get('textyle_blogapi_services_srl');
+            if(!$args) $args = new stdClass();
             if($srl) $args->textyle_blogapi_services_srl = $srl;
             $output = executeQueryArray('upgletyle.getBlogApiServices',$args);
             if($srl) $this->add('services',$output->data);
@@ -436,7 +451,9 @@
 
             $oModuleModel = &getModel('module');
 			$config = $oModuleModel->getModuleConfig('upgletyle');
-			if(!$config || !$config->allow_service) {
+			if(!$config) $config = new stdClass();
+            else $config = clone $config;
+            if(empty($config->allow_service)) {
 				$config->allow_service = array('board'=>1,'page'=>1);
 			} 
 

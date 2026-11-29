@@ -115,8 +115,11 @@
 			//.htaccess update
 			$htaccess = FileHandler::readFile(_XE_PATH_.'.htaccess');
 			$find = "#shop / vid / [category|product] / identifier";
-			$buff = str_replace($find, $this->htaccess.$find, $htaccess);
-			FileHandler::writeFile(_XE_PATH_.'.htaccess', $buff);
+			if(strpos($htaccess,'# upgletyle start') === false && strpos($htaccess,$find) !== false)
+            {
+                $buff = str_replace($find, $this->htaccess.$find, $htaccess);
+                FileHandler::writeFile(_XE_PATH_.'.htaccess', $buff);
+            }
 
 			return new BaseObject(0, 'success_updated');
         }

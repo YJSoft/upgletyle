@@ -28,6 +28,20 @@
             $this->site_srl = $this->upgletyle->site_srl;
             Context::set('upgletyle',$this->upgletyle);
 
+            if(strpos((string)$this->act,'procUpgletyle') === 0 && $this->module_srl) {
+                $target = Context::get('module_srl');
+                if($target && $target != $this->module_srl) return $this->stop('msg_invalid_request');
+                $documents = Context::get('document_srl');
+                if($documents === null || $documents === '') $documents = array();
+                if(is_string($documents)) $documents = explode(',',str_replace('|@|',',',$documents));
+                foreach((array)$documents as $id) {
+                    if(!VirtualSite::validNumber($id)) return $this->stop('msg_invalid_request');
+                    $document = getModel('document')->getDocument($id);
+                    if($document->isExists() && abs($document->get('module_srl')) != $this->module_srl)
+                        return $this->stop('msg_invalid_request');
+                }
+            }
+
             // deny
             if(!$this->grant->manager){
                 $vars = Context::gets('user_name','user_id','homepage','email_address');
@@ -958,8 +972,7 @@
         function savePost($args) {
         	$oDocumentController = &getController('document');
 
-            $logged_info = Context::get('logged_info');
-            $args->module_srl = $logged_info->member_srl;
+            $args->module_srl = $this->module_srl;
 
             $output = $oDocumentController->insertDocument($args);
             return $output;
@@ -1669,6 +1682,7 @@
         }
 
         function procUpgletyleToolLayoutConfigSkin() {
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
             $oModuleModel = &getModel('module');
             $oModuleController = &getController('module');
             $oUpgletyleModel = &getModel('upgletyle');
@@ -1676,18 +1690,18 @@
             if(in_array(strtolower('dispUpgletyleToolLayoutConfigSkin'),$this->custom_menu->hidden_menu)) return new BaseObject(-1,'msg_invalid_request');
 
             $skin = Context::get('skin');
-            if(!is_dir($this->module_path.'skins/'.$skin)) return new BaseObject();
+            if(!$oUpgletyleModel->getInstalledSkinPath($this->module_srl,$skin)) return new BaseObject(-1,'msg_invalid_request');
 
             $module_info  = $oModuleModel->getModuleInfoByModuleSrl($this->module_srl);
             $module_info->skin = $skin;
             $output = $oModuleController->updateModule($module_info);
             if(!$output->toBool()) return $output;
 
-            FileHandler::removeDir($oUpgletyleModel->getUpgletylePath($this->module_srl));
-            FileHandler::copyDir($this->module_path.'skins/'.$skin, $oUpgletyleModel->getUpgletylePath($this->module_srl));
+            FileHandler::removeDir($this->module_path.'custom_skins/'.(int)$this->module_srl.'/');
         }
 
         function procUpgletyleToolLayoutConfigMobileSkin() {
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
             $oModuleModel = &getModel('module');
             $oModuleController = &getController('module');
             $oUpgletyleModel = &getModel('upgletyle');
@@ -1728,6 +1742,7 @@
         }
 
         function procUpgletyleToolLayoutResetConfigSkin() {
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
             $oModuleModel = &getModel('module');
             $module_info  = $oModuleModel->getModuleInfoByModuleSrl($this->module_srl);
             $skin = $module_info->skin;
@@ -1736,19 +1751,18 @@
         }
 
         function resetSkin($module_srl,$skin=null){
-            if(!$skin) $skin = $this->skin;
-            if(!file_exists($this->module_path.'skins/'.$skin)) $skin = $this->skin;
-            $oUpgletyleModel = &getModel('upgletyle');
-            FileHandler::removeDir($oUpgletyleModel->getUpgletylePath($module_srl));
-            FileHandler::copyDir($this->module_path.'skins/'.$skin, $oUpgletyleModel->getUpgletylePath($module_srl));
+            if(VirtualSite::validNumber($module_srl) && $module_srl)
+                FileHandler::removeDir($this->module_path.'custom_skins/'.(int)$module_srl.'/');
         }
 
 
         function procUpgletyleToolLayoutConfigEdit() {
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
             if(in_array(strtolower('dispUpgletyleToolLayoutConfigEdit'),$this->custom_menu->hidden_menu)) return new BaseObject(-1,'msg_invalid_request');
 
             $oUpgletyleModel = &getModel('upgletyle');
-            $skin_path = $oUpgletyleModel->getUpgletylePath($this->module_srl);
+            $skin_path = $oUpgletyleModel->getEditableSkinPath($this->module_srl);
+            if(!$skin_path) return new BaseObject(-1,'msg_not_writable');
 
             $skin_file_list = $oUpgletyleModel->getUpgletyleUserSkinFileList($this->module_srl);
             foreach($skin_file_list as $file){
@@ -1759,12 +1773,13 @@
         }
 
         function procUpgletyleToolUserImageUpload(){
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
             if(!Context::isUploaded()) exit();
             if(!$this->module_srl) exit();
 
             $image = Context::get('user_image');
             if(!is_uploaded_file($image['tmp_name'])) exit();
-            if(!preg_match('/\.(gif|jpg|jpeg|gif|png|swf|flv)$/i', $image['name'])) return false;
+            if(!preg_match('/^[a-z0-9_-]+\.(gif|jpe?g|png)$/iD',$image['name']) || !@getimagesize($image['tmp_name'])) return new BaseObject(-1,'msg_invalid_request');
 
             $oUpgletyleModel = &getModel('upgletyle');
             $user_image_path = sprintf('%suser_images/',$oUpgletyleModel->getUpgletylePath($this->module_srl));
@@ -1785,8 +1800,10 @@
         }
 
         function procUpgletyleToolUserImageDelete(){
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
             if(!$this->module_srl) exit();
             $filename = Context::get('filename');
+            if(!is_string($filename) || !preg_match('/^[a-z0-9_-]+\.(gif|jpe?g|png)$/iD',$filename)) return new BaseObject(-1,'msg_invalid_request');
 
             $oUpgletyleModel = &getModel('upgletyle');
             $user_image_path = sprintf('%suser_images/',$oUpgletyleModel->getUpgletylePath($this->module_srl));
@@ -1799,7 +1816,7 @@
             if(!$this->module_srl) return new BaseObject('-1','msg_invalid_request');
 
             $oUpgletyleModel = &getModel('upgletyle');
-            $skin_path = FileHandler::getRealPath($oUpgletyleModel->getUpgletylePath($this->module_srl));
+            $skin_path = FileHandler::getRealPath($oUpgletyleModel->getInstalledSkinPath($this->module_srl));
 
             $tar_list = FileHandler::readDir($skin_path,'/(\.css|\.html|\.htm|\.js)$/');
 
@@ -1831,6 +1848,7 @@
          }
 
          function procUpgletyleToolUserSkinImport(){
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
 
             if(!$this->module_srl) return new BaseObject('-1','msg_invalid_request');
 
@@ -1842,28 +1860,39 @@
 
 
             $oUpgletyleModel = &getModel('upgletyle');
-            $skin_path = FileHandler::getRealPath($oUpgletyleModel->getUpgletylePath($this->module_srl));
-
-            $tar_file = $skin_path . 'upgletyle_skin.tar';
-
-            FileHandler::removeDir($skin_path);
-            FileHandler::makeDir($skin_path);
-
-            if(!move_uploaded_file($file['tmp_name'], $tar_file)) return new BaseObject('-1','msg_invalid_request');
-
-            require_once(_XE_PATH_.'libs/tar.class.php');
-
-            $tar = new tar();
-            $tar->openTAR($tar_file);
-
-            if(!$tar->getFile('upgletyle.html')) return;
-
-            $replace_path = getNumberingPath($this->module_srl,3);
-            foreach($tar->files as $key => $info) {
-                FileHandler::writeFile($skin_path . $info['name'],str_replace('__TEXTYLE_SKIN_PATH__',$replace_path,$info['file']));
+            if(!class_exists('PharData') || filesize($file['tmp_name']) > 8388608) return new BaseObject(-1,'msg_invalid_request');
+            $path = tempnam(sys_get_temp_dir(), 'upgletyle-');
+            if(!$path) return new BaseObject(-1,'msg_invalid_request');
+            $archive = $path.'.tar';
+            unlink($path);
+            if(!move_uploaded_file($file['tmp_name'], $archive)) return new BaseObject(-1,'msg_invalid_request');
+            $files = array();
+            try {
+                $tar = new PharData($archive);
+                $total = 0;
+                foreach(new RecursiveIteratorIterator($tar) as $entry) {
+                    $name = substr($entry->getPathname(), strlen('phar://'.$archive.'/'));
+                    if($entry->isLink() || !preg_match('~^(?:[a-z0-9_-]+\.(?:html?|css|js)|(?:img|user_images)/[a-z0-9_-]+\.(?:gif|jpe?g|png))$~iD',$name))
+                        throw new RuntimeException();
+                    $total += $entry->getSize();
+                    if(count($files) >= 512 || $total > 16777216) throw new RuntimeException();
+                    $files[$name] = file_get_contents($entry->getPathname());
+                    if($files[$name] === false) throw new RuntimeException();
+                }
+            } catch(Exception $e) {
+                unlink($archive);
+                return new BaseObject(-1,'msg_invalid_request');
             }
-
-            FileHandler::removeFile($tar_file);
+            unlink($archive);
+            if(empty($files['upgletyle.html'])) return new BaseObject(-1,'msg_invalid_request');
+            $skin_path = $oUpgletyleModel->getEditableSkinPath($this->module_srl);
+            if(!$skin_path) return new BaseObject(-1,'msg_not_writable');
+            foreach($files as $name=>$contents) {
+                FileHandler::makeDir(dirname($skin_path.$name));
+                $contents = str_replace('__TEXTYLE_SKIN_PATH__',getNumberingPath($this->module_srl,3),$contents);
+                if(file_put_contents($skin_path.$name,$contents,LOCK_EX) !== strlen($contents))
+                    return new BaseObject(-1,'msg_not_writable');
+            }
 
             $this->setMessage('success_updated');
 			$returnUrl = getNotEncodedUrl('', 'mid', 'upgletyle', 'act', 'dispUpgletyleToolLayoutConfigEdit','vid',Context::get('vid'));
@@ -1887,6 +1916,7 @@
 
 
 		function procUpgletyleWidgetConfigSave(){
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
 			$args = new stdClass();
 
 			$list_order_group = explode("|@|",Context::get('list_order'));
@@ -2186,67 +2216,29 @@
          * @brief action forward apply layout
          **/
         function triggerDeleteModule(&$obj) {
-            $args = new stdClass();
-
-            $oModuleController = &getController('module');
-            $oCounterController = &getController('counter');
-            $oAddonController = &getController('addon');
-            $oEditorController = &getController('editor');
-            $oUpgletyleModel = &getModel('upgletyle');
-            $oModuleModel = &getModel('module');
-
-            $oUpgletyle = new UpgletyleInfo($module_srl);
-
-			//Delete site info, except default site
-			if($oUpgletyle->site_srl)
-			{
-				$args->site_srl = $oUpgletyle->site_srl;
-				executeQuery('module.deleteSite', $args);
-				executeQuery('module.deleteSiteAdmin', $args);
-				executeQuery('member.deleteMemberGroup', $args);
-				executeQuery('member.deleteSiteGroup', $args);
-				executeQuery('module.deleteLangs', $args);
-            
-				//clear cache for default mid
-				$site_info = $oModuleModel->getSiteInfo($site_srl);
-				$vid = $site_info->domain;
-				$mid = $site_info->mid;
-				$oCacheHandler = &CacheHandler::getInstance('object');
-				if($oCacheHandler->isSupport()){
-					$cache_key = 'object_default_mid:'.$vid.'_'.$mid;
-					$oCacheHandler->delete($cache_key);
-					$cache_key = 'object_default_mid:'.$vid.'_';
-					$oCacheHandler->delete($cache_key);
-				}
-				
-				$lang_supported = Context::get('lang_supported');
-				foreach($lang_supported as $key => $val) {
-					$lang_cache_file = _XE_PATH_.'files/cache/lang_defined/'.$args->site_srl.'.'.$key.'.php';
-					FileHandler::removeFile($lang_cache_file);
-				}
-				$oCounterController->deleteSiteCounterLogs($args->site_srl);
-				$oAddonController->removeAddonConfig($args->site_srl);
-				$oEditorController->removeEditorConfig($args->site_srl);
-			}
-
-            $args->module_srl = $module_srl;
-            executeQuery('upgletyle.deleteUpgletyle', $args);
-            executeQuery('upgletyle.deleteUpgletyleFavorites', $args);
-            executeQuery('upgletyle.deleteUpgletyleTags', $args);
-            executeQuery('upgletyle.deleteUpgletyleVoteLogs', $args);
-            executeQuery('upgletyle.deleteUpgletyleMemos', $args);
-            executeQuery('upgletyle.deleteUpgletyleReferer', $args);
-            executeQuery('upgletyle.deleteUpgletyleApis', $args);
-            executeQuery('upgletyle.deleteUpgletyleGuestbook', $args);
-            executeQuery('upgletyle.deleteUpgletyleSupporters', $args);
-            executeQuery('upgletyle.deleteUpgletyleDenies', $args);
-            executeQuery('upgletyle.deleteUpgletyleSubscriptions', $args);
-            executeQuery('upgletyle.deletePublishLogs', $args);
-
-            @FileHandler::removeFile(sprintf("files/cache/upgletyle/textyle_deny/%d.php",$module_srl));
-            FileHandler::removeDir($oUpgletyleModel->getUpgletylePath($module_srl));
-		}
-
+            if(empty($obj->module_srl)) return new BaseObject(-1,'msg_invalid_request');
+            $args = (object)array('module_srl'=>(int)$obj->module_srl);
+            $row = executeQuery('upgletyle.getBlogRegistration',$args);
+            if(!$row->toBool() || !$row->data) return $row;
+            $draft = (object)array('module_srl'=>-abs($args->module_srl));
+            $r = getController('document')->triggerDeleteModuleDocuments($draft);
+            if(!$r->toBool()) return $r;
+            if(!empty($obj->site_srl)) {
+                $site = VirtualSite::lookup($obj->site_srl);
+                if($site && $site->index_module_srl == $args->module_srl) foreach(array('deleteExtraMenus','deleteExport') as $query) {
+                    $r = executeQuery('upgletyle.'.$query,(object)array('site_srl'=>$site->site_srl));
+                    if(!$r->toBool()) return $r;
+                }
+            }
+            foreach(array('deleteUpgletyleApis','deleteUpgletyleDenies','deleteUpgletyleGuestbook','deleteUpgletyleReferer','deleteRefererHostsByModule',
+                'deleteUpgletyleSubscriptions','deleteUpgletyleSupporters','deleteBlogApiLogs','deletePublishLogs','deleteWidgetsByModule','deleteUpgletyle') as $query) {
+                $r = executeQuery('upgletyle.'.$query,$args);
+                if(!$r->toBool()) return $r;
+            }
+            FileHandler::removeDir(getModel('upgletyle')->getUpgletylePath($args->module_srl));
+            FileHandler::removeDir($this->module_path.'custom_skins/'.(int)$args->module_srl.'/');
+            return $r;
+        }
 
         /**
          * @brief action forward apply layout

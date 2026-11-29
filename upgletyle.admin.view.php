@@ -11,6 +11,7 @@
          * @brief Initialization
          **/
         function init() {
+            VirtualSite::enableManagementForms();
             $oUpgletyleModel = &getModel('upgletyle');
 
             $this->setTemplatePath($this->module_path."/tpl/");
@@ -93,7 +94,7 @@
                 $upgletyle = $oUpgletyleModel->getUpgletyle($module_srl);
                 Context::set('upgletyle', $upgletyle);
 
-                $admin_list = $oModuleModel->getSiteAdmin($upgletyle->site_srl);
+                $admin_list = $upgletyle->site_srl ? $oModuleModel->getSiteAdmin($upgletyle->site_srl) : $oModuleModel->getAdminId($module_srl);
                 $site_admin = array();
                 if(is_array($admin_list)){
                     foreach($admin_list as $k => $v){
@@ -125,6 +126,11 @@
 
             Context::set('upgletyle_info',$upgletyle_info);
 
+            if($upgletyle_info->site_srl) {
+                require_once _XE_PATH_.'modules/module/VirtualSiteManager.php';
+                Context::loadLang('modules/admin/lang');
+                Context::set('delete_site',VirtualSiteManager::detail($upgletyle_info->site_srl));
+            }
             $this->setTemplateFile('upgletyle_delete');
         }
 

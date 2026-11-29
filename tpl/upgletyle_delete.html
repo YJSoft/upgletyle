@@ -1,10 +1,12 @@
 <!--%import("filter/delete_upgletyle.xml")-->
-<!--%import("js/textle.js")-->
+<!--%import("js/upgletyle.js")-->
 <!--#include("header.html")-->
 
-<form action="./" method="get" onsubmit="return procFilter(this, delete_upgletyle)" class="section">
+<form action="./" method="post" onsubmit="return procFilter(this, delete_upgletyle)" class="section">
 	<input type="hidden" name="page" value="{$page}" />
-	<input type="hidden" name="site_srl" value="{$upgletyle_info->site_srl}" />
+	<input type="hidden" name="revision" value="{$delete_site->revision}" cond="$delete_site" />
+    <p cond="$delete_site">{$lang->vs_modules} {$delete_site ? count($delete_site->modules) : 0} · {$lang->vs_documents} {$delete_site->documents} · {$lang->vs_files} {$delete_site->files}</p>
+    <input type="hidden" name="site_srl" value="{$upgletyle_info->site_srl}" />
 	<input type="hidden" name="module_srl" value="{$upgletyle_info->module_srl}" />
 
 	<h1>{$lang->confirm_delete}</h1>

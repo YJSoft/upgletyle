@@ -46,14 +46,14 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <!--@if(count($guestbook_list)==0)-->
+                    <!--@if(empty($guestbook_list))-->
                         <tr>
                             <td colspan="6" class="text-center"><p class="item-nodata">{$lang->no_guestbook}</p></td>
                         </tr>
 
                     <!--@else-->
                         <!--@foreach($guestbook_list as $k => $v)-->
-                        <tr<!--@if($v->parent_srl>0)--> class="item-communication indent"<!--@else--> class="item-communication"<!--@end-->>
+                        <tr class="item-communication" class="item-communication indent"|cond="$v->parent_srl > 0">
                             <td class="text-center">
                                 <input type="checkbox" name="upgletyle_guestbook_srl" value="{$v->upgletyle_guestbook_srl}" class="inputCheck boxlist" />
                             </td>
@@ -72,7 +72,7 @@
                             </td>
                             <td class="item-communication-email">{$v->email_address}&nbsp;</td>
                             <td class="item-communication-ipaddress text-center">{$v->ipaddress}</td>
-                            <td class="item-communication-state text-center"><!--@if($v->is_secret<0)-->{$lang->public}<!--@else--><em>{$lang->secret}</em><!--@end--></td>
+                            <td class="item-communication-state text-center"><!--@if($v->is_secret < 0)-->{$lang->public}<!--@else--><em>{$lang->secret}</em><!--@end--></td>
                         </tr>
                         <tr class="item-communication-button">
                             <td colspan="2"></td>
@@ -84,7 +84,7 @@
                                         <!--@end-->
                                     </div>
                                     <div class="pull-right">
-                                        <button type="button" onclick="updateGuestbookItemChangeSecret({$v->upgletyle_guestbook_srl},{$page})" class="bts_btn bts_btn-default bts_btn-xs"><!--@if($v->is_secret<0)-->{$lang->private}<!--@else-->{$lang->public}<!--@end--></button></span> 
+                                        <button type="button" onclick="updateGuestbookItemChangeSecret({$v->upgletyle_guestbook_srl},{$page})" class="bts_btn bts_btn-default bts_btn-xs"><!--@if($v->is_secret < 0)-->{$lang->private}<!--@else-->{$lang->public}<!--@end--></button></span>
                                         <button type="button" onclick="openLayerAddDenyItem('{$v->upgletyle_guestbook_srl}','_addDenyGuestbookList')" class="bts_btn bts_btn-default bts_btn-xs">{$lang->cmd_deny}</button> 
                                         <button type="button" onclick="if(confirm('{$lang->confirm_delete}')) deleteGuestbookItem({$v->upgletyle_guestbook_srl},{$page});return false;" class="bts_btn bts_btn-danger bts_btn-xs">{$lang->cmd_delete}</button>
                                     </div>
@@ -102,7 +102,7 @@
                 <div class="item-changecontroller pull-left">
                     {$lang->selected_articles}
                     <button type="button" onclick="openLayerAddDeny('_addDenyGuestbookList')" class="bts_btn bts_btn-default bts_btn-sm">{$lang->cmd_deny}</button>
-                    <button type="button" onclick="deleteGuestbookItems({$page})" class="bts_btn bts_btn-default bts_btn-sm""><img src="img/buttonTableDataX.gif" width="7" height="7" alt="" class="icon" /> {$lang->cmd_delete}</button>
+                    <button type="button" onclick="deleteGuestbookItems({$page})" class="bts_btn bts_btn-default bts_btn-sm"><img src="img/buttonTableDataX.gif" width="7" height="7" alt="" class="icon" /> {$lang->cmd_delete}</button>
                 </div>
                 <!-- /Changecontroller -->
 

@@ -26,7 +26,7 @@
 			}
 		}
 
-        function initService(&$oModule, $is_other_module = false)
+        function initService(&$oModule, $is_other_module = false, $isMobile = true)
 		{
 			parent::initService($oModule, true, true);
 

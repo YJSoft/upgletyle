@@ -17,6 +17,7 @@
          * @brief Upgletyle Admin Create
          **/
         function procUpgletyleAdminCreate() {
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_not_permitted');
             $oModuleModel = &getModel('module');
 
             $user_id = Context::get('user_id');
@@ -49,6 +50,18 @@
         }
 
         function insertUpgletyle($domain, $user_id_list, $settings = null) {
+            $guard = VirtualSite::lockNames();
+            if(!$guard->toBool()) return $guard;
+            $db = DB::getInstance();
+            $db->begin();
+            $r = $this->createBlog($domain, $user_id_list, $settings);
+            if(!$r->toBool()) { $db->rollback(); VirtualSite::clearCache(); return $r; }
+            $db->commit();
+            VirtualSite::clearCache();
+            return $r;
+        }
+
+        private function createBlog($domain, $user_id_list, $settings) {
             $upgletyle = new stdClass();
             $site = new stdClass();
             $args = new stdClass();
@@ -66,22 +79,17 @@
             $oDocumentController = &getController('document');
 			
             $memberConfig = $oMemberModel->getMemberConfig();
-            foreach($memberConfig->signupForm as $item){
-            	if($item->isIdentifier) $identifierName = $item->name;
-            }
-            if($identifierName == "user_id") {
-            	$member_srl = $oMemberModel->getMemberSrlByUserID($user_id_list[0]);
-            	}
-            else {
-            	$member_srl = $oMemberModel->getMemberSrlByEmailAddress($user_id_list[0]);
-            }
+            if(empty($user_id_list)) return new BaseObject(-1, 'msg_not_user');
+            $member_srl = $memberConfig->identifier === 'email_address'
+                ? $oMemberModel->getMemberSrlByEmailAddress($user_id_list[0])
+                : $oMemberModel->getMemberSrlByUserID($user_id_list[0]);
             if(!$member_srl) return new BaseObject(-1,'msg_not_user');
             $member_info = $oMemberModel->getMemberInfoByMemberSrl($member_srl);
 
 			$site_srl = 0;
 			if($domain)
 			{
-				if(strpos($domain, '.') !== false) $domain = strtolower($domain);
+
 				$output = $oModuleController->insertSite($domain, 0);
 				if(!$output->toBool()) return $output;
 				$site_srl = $output->get('site_srl');
@@ -92,8 +100,8 @@
             $upgletyle->mid = $this->upgletyle_mid;
             $upgletyle->module = 'upgletyle';
             $upgletyle->module_srl = getNextSequence();
-            $upgletyle->skin = ($settings->skin) ? $settings->skin : $this->skin;
-            $upgletyle->browser_title = ($settings->title) ? $settings->title : sprintf("%s's Upgletyle", $member_info->nick_name);
+            $upgletyle->skin = (!empty($settings->skin)) ? $settings->skin : $this->skin;
+            $upgletyle->browser_title = (!empty($settings->title)) ? $settings->title : sprintf("%s's Upgletyle", $member_info->nick_name);
 
             $output = $oModuleController->insertModule($upgletyle);
             if(!$output->toBool()) return $output;
@@ -101,12 +109,13 @@
 
 			$module_srl = $upgletyle->module_srl;
 
-			$site->site_srl = $site_srl;
-            $site->index_module_srl = $module_srl;
-			if($domain) $site->domain = $domain;
-            $output = $oModuleController->updateSite($site);
-
-            $output = $oModuleController->insertSiteAdmin($site_srl, $user_id_list);
+			if($site_srl) {
+                $site = (object)array('site_srl'=>$site_srl,'index_module_srl'=>$module_srl);
+                $output = $oModuleController->updateSite($site);
+                if(!$output->toBool()) return $output;
+                $output = $oModuleController->insertSiteAdmin($site_srl, $user_id_list);
+                if(!$output->toBool()) return $output;
+            }
 
             $args->upgletyle_title = $upgletyle->browser_title;
             $args->module_srl = $module_srl;
@@ -133,44 +142,31 @@
             $output = $oRssAdminController->setRssModuleConfig($module_srl, 'Y', 'Y');
             if(!$output->toBool()) return $output;
 
-            $oAddonAdminController->doInsert('autolink', $site_srl);
-            $oAddonAdminController->doInsert('counter', $site_srl);
-            $oAddonAdminController->doInsert('member_communication', $site_srl);
-            $oAddonAdminController->doInsert('member_extra_info', $site_srl);
-            $oAddonAdminController->doInsert('mobile', $site_srl);
-            $oAddonAdminController->doInsert('smartphone', $site_srl);
-            $oAddonAdminController->doInsert('referer', $site_srl);
-            $oAddonAdminController->doInsert('resize_image', $site_srl);
-            $oAddonAdminController->doInsert('blogapi', $site_srl);
-            $oAddonAdminController->doActivate('autolink', $site_srl);
-            $oAddonAdminController->doActivate('counter', $site_srl);
-            $oAddonAdminController->doActivate('member_communication', $site_srl);
-            $oAddonAdminController->doActivate('member_extra_info', $site_srl);
-            $oAddonAdminController->doActivate('mobile', $site_srl);
-            $oAddonAdminController->doActivate('smartphone', $site_srl);
-            $oAddonAdminController->doActivate('referer', $site_srl);
-            $oAddonAdminController->doActivate('resize_image', $site_srl);
-            $oAddonAdminController->doActivate('blogapi', $site_srl);
-            $oAddonAdminController->makeCacheFile($site_srl);
+            if($site_srl)
+            {
+                foreach(array('autolink', 'counter', 'member_communication', 'member_extra_info', 'mobile', 'smartphone', 'referer', 'resize_image', 'blogapi') as $addon)
+                {
+                    if(!is_dir(_XE_PATH_.'addons/'.$addon)) continue;
+                    $oAddonAdminController->doInsert($addon, $site_srl);
+                    $oAddonAdminController->doActivate($addon, $site_srl);
+                }
+                $oAddonAdminController->makeCacheFile($site_srl);
+            }
 
             $oEditorController = &getAdminController('editor');
-            $oEditorController->insertComponent('colorpicker_text',true, $site_srl);
-            $oEditorController->insertComponent('colorpicker_bg',true, $site_srl);
-            $oEditorController->insertComponent('emoticon',true, $site_srl);
-            $oEditorController->insertComponent('url_link',true, $site_srl);
-            $oEditorController->insertComponent('image_link',true, $site_srl);
-            $oEditorController->insertComponent('multimedia_link',true, $site_srl);
-            $oEditorController->insertComponent('quotation',true, $site_srl);
-            $oEditorController->insertComponent('table_maker',true, $site_srl);
-            $oEditorController->insertComponent('poll_maker',true, $site_srl);
-            $oEditorController->insertComponent('image_gallery',true, $site_srl);
+            if($site_srl)
+            {
+                foreach(array('colorpicker_text', 'colorpicker_bg', 'emoticon', 'url_link', 'image_link', 'multimedia_link', 'quotation', 'table_maker', 'poll_maker', 'image_gallery') as $component)
+                {
+                    if(is_dir(_XE_PATH_.'modules/editor/components/'.$component))
+                        $oEditorController->insertComponent($component, true, $site_srl);
+                }
+            }
 
             // set category
             $obj->module_srl = $module_srl;
             $obj->title = Context::getLang('init_category_title');
             $oDocumentController->insertCategory($obj);
-
-            FileHandler::copyDir($this->module_path.'skins/'.$upgletyle->skin, $oUpgletyleModel->getUpgletylePath($module_srl));
 
             foreach($user_id_list as $k => $v){
                 $output = $oModuleController->insertAdminId($module_srl, $v);
@@ -200,193 +196,83 @@
             $doc->email_address = $member_info->email_address;
             $doc->homepage = $member_info->homepage;
             $output = $oDocumentController->insertDocument($doc, true);
+            if(!$output->toBool()) return $output;
 
             $output = new BaseObject();
             $output->add('module_srl',$module_srl);
             return $output;
         }
 
-        function procUpgletyleAdminUpdate(){
-            $args = new stdClass();
-            $_args = new stdClass();
-            $menuArgs = new stdClass();
+        function procUpgletyleAdminUpdate() {
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_invalid_request');
+            $id = Context::get('module_srl');
+            $blog = getModel('module')->getModuleInfoByModuleSrl($id);
+            $source = Context::get('site_srl');
+            if(!$blog || $blog->module !== 'upgletyle' || !VirtualSite::validNumber($source) || $source != $blog->site_srl)
+                return new BaseObject(-1,'msg_invalid_request');
+            $type = Context::get('access_type');
+            $domain = $type === 'local' ? '' : VirtualSite::address(Context::get($type === 'vid' ? 'vid' : 'domain'),$type);
+            $admins = array_values(array_filter(array_map('trim', explode(',',(string)Context::get('user_id'))),'strlen'));
+            if(!$admins || !in_array($type,array('vid','domain','local'),true) || $domain === false) return new BaseObject(-1,'msg_invalid_request');
+            $db = DB::getInstance(); $db->begin();
+            $r = executeQuery('module.lockSiteNames');
+            if($r->toBool()) $r = $this->updateBlogSite($blog,$domain,$admins);
+            if(!$r->toBool()) { $db->rollback(); VirtualSite::clearCache(); return $r; }
+            $db->commit(); VirtualSite::clearCache();
+            $this->setMessage('success_updated');
+            return $r;
+        }
 
-			//get Module's model and controller
-			$oModuleModel = getModel('module');
-            $oModuleController = getController('module');
-
-			$vars = Context::gets('site_srl','user_id','domain','access_type','vid','module_srl','member_srl');
-			if(!$vars->module_srl) return new BaseObject(-1,'msg_invalid_request');
-
-            if($vars->access_type == 'domain') 
-				$args->domain = strtolower($vars->domain);
-			else $args->domain = $vars->vid;
-            if(!$args->domain && $vars->access_type != 'local') 
-				return new BaseObject(-1,'msg_invalid_request');
-
-			$module_info = $oModuleModel->getModuleInfoByModuleSrl($vars->module_srl);
-
-			//Change site srl of upgletyle module
-			if($vars->access_type == 'local' && $vars->site_srl)
-			{
-				$_args->site_srl = 0;
-				$_args->module = 'upgletyle';
-				$local_module_list = $oModuleModel->getModuleSrlList($_args);		
-				unset($_args);
-
-				if($local_module_list) 
-					return new BaseObject(-1,'msg_already_registed_domain');
-				
-				$_args->site_srl = $vars->site_srl;
-				$module_list = $oModuleModel->getModuleSrlList($_args);
-
-				foreach($module_list as $k => $v) {
-					$oModuleController->updateModuleSite($v->module_srl, 0);
-				}
-				executeQuery('module.deleteSite', $_args);
-				executeQuery('module.deleteSiteAdmin', $_args);
-				executeQuery('member.deleteMemberGroup', $_args);
-				executeQuery('member.deleteSiteGroup', $_args);
-				executeQuery('module.deleteLangs', $_args);
-				unset($_args);
-
-				//change site_srl to 0(default)
-				$vars->site_srl = 0;
-				$_args->site_srl = $vars->site_srl;
-				$_args->index_module_srl = $vars->module_srl;
-				$output = $oModuleController->updateSite($_args);
-				if(!$output->toBool()) return $output;
-				unset($_args);
-
-				//insert menu
-				$oMenuAdminModel = getAdminModel('menu');
-				$oMenuAdminController = getAdminController('menu');
-
-				$menuSrl = $oMenuAdminController->getUnlinkedMenu();
-				$menuArgs->menu_srl = $menuSrl;
-				$menuArgs->menu_item_srl = getNextSequence();
-				$menuArgs->parent_srl = 0;
-				$menuArgs->open_window = 'N';
-				$menuArgs->url = $module_info->mid;
-				$menuArgs->expand = 'N';
-				$menuArgs->is_shortcut = 'N';
-				$menuArgs->name = $module_info->browser_title;
-				$menuArgs->listorder = $menuSrl * -1;
-
-				$menuItemOutput = executeQuery('menu.insertMenuItem', $menuArgs);
-				if(!$menuItemOutput->toBool()) return $menuItemOutput;
-				$oMenuAdminController->makeXmlFile($menuSrl);
-
-				//updade module's menu_srl
-				$_args->menu_srl = $menuArgs->menu_srl;
-				$_args->mid = $module_info->mid;
-				$output = $oModuleController->updateModuleMenu($_args);
-				if(!$output->toBool()) return $output;
-				unset($_args);
-			}
-			elseif($vars->access_type != 'local' && $vars->site_srl == 0)
-			{
-				//Delete menu
-				$oMenuAdminModel = getAdminModel('menu');
-				$oMenuAdminController = getAdminController('menu');
-
-				$_args = new stdClass();
-				$_args->url = $module_info->mid;
-				$_args->site_srl = 0;
-				$output = executeQuery('menu.getMenuItemByUrl', $_args);
-				if($output->data)
-				{
-					unset($_args);
-					$_args = new stdClass;
-					$_args->menu_srl = $output->data->menu_srl;
-					$_args->menu_item_srl = $output->data->menu_item_srl;
-
-					$output = executeQuery('menu.getChildMenuCount', $_args);
-					if(!$output->toBool()) return $output;
-					if($output->data->count > 0)
-					{
-						return new BaseObject(-1, 'msg_cannot_delete_for_child');
-					}
-					$output = executeQuery('menu.deleteMenuItem', $_args);
-					$oMenuAdminController->makeXmlFile($_args->menu_srl);
-				}
-
-				if(strpos($args->domain, '.') !== false) $args->domain = strtolower($args->domain);
-				$output = $oModuleController->insertSite($args->domain, 0);
-				if(!$output->toBool()) return $output;
-				$vars->site_srl = $output->get('site_srl');
-
-				$output = $oModuleController->updateModuleSite($vars->module_srl, $vars->site_srl);
-				if(!$output->toBool()) return $output;
-
-				$_args->site_srl = $vars->site_srl;
-				$_args->index_module_srl = $vars->module_srl;
-				$output = $oModuleController->updateSite($_args);
-				if(!$output->toBool()) return $output;
-				unset($_args);
-			}
-         
-            $oMemberModel = &getModel('member');
-			$member_config = $oMemberModel->getMemberConfig();
-			
-            $tmp_member_list = explode(',',$vars->user_id);
-            $admin_list = array();
-            $admin_member_srl = array();
-            foreach($tmp_member_list as $k => $v){
-                $v = trim($v);
-                if($v){
-	                if($member_config->identifier == "user_id") {
-		            	$member_srl = $oMemberModel->getMemberSrlByUserID($v);
-		            	}
-		            else {
-		            	$member_srl = $oMemberModel->getMemberSrlByEmailAddress($v);
-		            }
-                    if($member_srl){
-                        $admin_list[] = $v;
-                        $admin_member_srl[] = $member_srl;
-                    }else{
-                        return new BaseObject(-1,'msg_not_user');
-                    }
+        private function updateBlogSite($blog,$domain,$admins) {
+            require_once _XE_PATH_.'modules/module/VirtualSiteManager.php';
+            $mc = getController('module');
+            $site_id = $blog->site_srl;
+            if($site_id) {
+                $site = VirtualSiteManager::detail($site_id);
+                if(!$site || $site->owner !== 'upgletyle' || $site->index_module_srl != $blog->module_srl) return new BaseObject(-1,'msg_invalid_request');
+                if($domain === '') {
+                    if(count($site->modules) !== 1) return new BaseObject(-1,'msg_invalid_request');
+                    $r = $mc->updateSite((object)array('site_srl'=>$site_id,'index_module_srl'=>0));
+                    if($r->toBool()) $r = $mc->updateModuleSite($blog->module_srl,0);
+                    if(!$r->toBool()) return $r;
+                    $empty = VirtualSiteManager::detail($site_id);
+                    $r = VirtualSiteManager::remove($site_id,'ordinary',$empty->revision);
+                    if(!$r->toBool()) return $r;
+                    $site_id = 0;
+                } else {
+                    $r = $mc->updateSite((object)array('site_srl'=>$site_id,'domain'=>$domain));
+                    if(!$r->toBool()) return $r;
                 }
+            } elseif($domain !== '') {
+                $r = $mc->insertSite($domain,0);
+                if(!$r->toBool()) return $r;
+                $site_id = $r->get('site_srl');
+                $r = $mc->updateModuleSite($blog->module_srl,$site_id);
+                if($r->toBool()) $r = $mc->updateSite((object)array('site_srl'=>$site_id,'index_module_srl'=>$blog->module_srl));
+                if(!$r->toBool()) return $r;
             }
-
-            $site_info = $oModuleModel->getSiteInfo($vars->site_srl);
-            if(!$site_info) return new BaseObject(-1,'msg_invalid_request');
-
-            $output = $oModuleController->insertSiteAdmin($vars->site_srl, $admin_list);
-            if(!$output->toBool()) return $output;
-
-            $oModuleController->deleteAdminId($vars->module_srl);
-            foreach($admin_list as $k => $v){
-                $output = $oModuleController->insertAdminId($vars->module_srl, $v);
-                // TODO : insertAdminId return value
-                if(!$output) return new BaseObject(-1,'msg_not_user');
-                if(!$output->toBool()) return $output;
+            if($site_id) {
+                $r = $mc->insertSiteAdmin($site_id,$admins);
+                if(!$r->toBool()) return $r;
             }
-
-			if($vars->site_srl)	{
-				$args->site_srl = $vars->site_srl;
-				$output = $oModuleController->updateSite($args);
-				if(!$output->toBool()) return $output;
-			}
-
-            $args = new stdClass();
-            $args->module_srl = $vars->module_srl;
-            $args->member_srl = $admin_member_srl[0];
-            $output = executeQuery('upgletyle.updateUpgletyle', $args);
-            if(!$output->toBool()) return $output;
-
-            $output = new BaseObject(1,'success_updated');
-            $output->add('module_srl',$vars->module_srl);
-            return $output;
+            $mc->deleteAdminId($blog->module_srl);
+            foreach($admins as $admin) {
+                $r = $mc->insertAdminId($blog->module_srl,$admin);
+                if(!$r || !$r->toBool()) return new BaseObject(-1,'msg_not_user');
+            }
+            $member = getModel('member');
+            $config = $member->getMemberConfig();
+            $owner = $config->identifier === 'email_address' ? $member->getMemberSrlByEmailAddress($admins[0]) : $member->getMemberSrlByUserID($admins[0]);
+            return executeQuery('upgletyle.updateUpgletyle',(object)array('module_srl'=>$blog->module_srl,'member_srl'=>$owner));
         }
 
         function procUpgletyleAdminSwitch() {
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_not_permitted');
             $args = new stdClass();
             $site_srl = Context::get('site_srl');
             $skin = Context::get('skin');
 
-            if(!$site_srl) return new BaseObject(-1,'msg_invalid_request');
+            if(!VirtualSite::validNumber($site_srl) || !$site_srl || !is_string($skin) || !preg_match('/^[A-Za-z0-9_-]+$/D',$skin)) return new BaseObject(-1,'msg_invalid_request');
             $oModuleModel = &getModel('module');
             $site_info = $oModuleModel->getSiteInfo($site_srl);
             $module_srl = $site_info->index_module_srl;
@@ -508,21 +394,20 @@
 		}
 
         function procUpgletyleAdminDelete() {
-
-            $site_srl = Context::get('site_srl');
-            $module_srl = Context::get('module_srl');
-            if(!$module_srl) return new BaseObject(-1,'msg_invalid_request');
-
-            $oUpgletyle = new UpgletyleInfo($module_srl);
-            if($oUpgletyle->module_srl != $module_srl) return new BaseObject(-1,'msg_invalid_request');
-            
-			$oModuleController = &getController('module');
-            $output = $oModuleController->deleteModule($module_srl);
-            if(!$output->toBool()) return $output;
-
-            $this->add('module','upgletyle');
-            $this->add('page',Context::get('page'));
-            $this->setMessage('success_deleted');
+            if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_invalid_request');
+            require_once _XE_PATH_.'modules/module/VirtualSiteManager.php';
+            $blog = getModel('module')->getModuleInfoByModuleSrl(Context::get('module_srl'));
+            if(!$blog || $blog->module !== 'upgletyle' || !VirtualSite::validNumber(Context::get('site_srl')) || $blog->site_srl != Context::get('site_srl')) return new BaseObject(-1,'msg_invalid_request');
+            if($blog->site_srl) {
+                $site = VirtualSiteManager::detail($blog->site_srl);
+                if(!$site || $site->index_module_srl != $blog->module_srl) return new BaseObject(-1,'msg_invalid_request');
+                $r = VirtualSiteManager::remove($blog->site_srl,'upgletyle',Context::get('revision'));
+            } else {
+                if(VirtualSite::lookup(0)->index_module_srl == $blog->module_srl) return new BaseObject(-1,'msg_invalid_request');
+                $r = getController('module')->onlyDeleteModule($blog->module_srl);
+            }
+            if($r->toBool()) $this->setMessage('success_deleted');
+            return $r;
         }
 
         function procUpgletyleAdminInsertCustomMenu() {
@@ -530,6 +415,8 @@
             $oModuleModel = &getModel('module');
 
             $config = $oModuleModel->getModuleConfig('upgletyle');
+            if(!$config) $config = new stdClass();
+            $hidden_menu = array();
             $second_menus = Context::getLang('upgletyle_second_menus');
 
             $args = Context::getRequestVars();
@@ -538,7 +425,7 @@
                 $k = substr($key, 7);
                 if(preg_match('/^([0-9]+)$/', $k)) {
                     $subs = $second_menus[$k];
-                    if(count($subs)) {
+                    if(!empty($subs)) {
                         $h = array_keys($subs);
                         for($i=0,$c=count($h);$i<$c;$i++) $hidden_menu[] = strtolower($h[$i]);
                     }
@@ -554,9 +441,11 @@
             foreach($args as $key => $val) {
                 if(strpos($key, 'custom_act_')!==false && $val) {
                     $idx = substr($key, 11);
+                    if(!isset($attached[$idx])) $attached[$idx] = new stdClass();
                     $attached[$idx]->act = $val;
                 } elseif(strpos($key, 'custom_name_')!==false && $val) {
                     $idx = substr($key, 12);
+                    if(!isset($attached[$idx])) $attached[$idx] = new stdClass();
                     $attached[$idx]->name = $val;
 
                 }

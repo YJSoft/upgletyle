@@ -12,6 +12,7 @@
          * @brief Initialization
          **/
         function init() {
+            VirtualSite::enableManagementForms();
 
 			$act = Context::get('act');
 
@@ -171,14 +172,11 @@
 					$css_path_method = 'getTemplatePath';
 				}
 
-				if(!$preview_skin){
-					$oUpgletyleModel->checkUpgletylePath($this->module_srl, $this->module_info->skin);
-					$oModule->{$path_method}($oUpgletyleModel->getUpgletylePath($this->module_srl));
-				}else{
-					$oModule->{$path_method}($this->module_path.'skins/'.$preview_skin);
-				}
+				$path = $oUpgletyleModel->getInstalledSkinPath($this->module_srl, $preview_skin ? $preview_skin : null);
+                if(!$path) return $this->stop('msg_invalid_request');
+                $oModule->{$path_method}($path);
 
-				$oModule->{$file_method}('upgletyle');
+                $oModule->{$file_method}('upgletyle');
 				Context::addCssFile($oModule->{$css_path_method}().'upgletyle.css',true,'all','',100);
 			}
 
@@ -1224,7 +1222,7 @@
 
         function dispUpgletyleToolLayoutConfigEdit() {
             $oUpgletyleModel = &getModel('upgletyle');
-            $skin_path = $oUpgletyleModel->getUpgletylePath($this->module_srl);
+            $skin_path = $oUpgletyleModel->getInstalledSkinPath($this->module_srl);
 
             $skin_file_list = $oUpgletyleModel->getUpgletyleUserSkinFileList($this->module_srl);
             $skin_file_content = array();

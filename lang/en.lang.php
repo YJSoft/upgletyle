@@ -28,6 +28,7 @@
     $lang->mng_guestbook = 'Manage Guestbook';
 
     $lang->upgletyle = 'Upgletyle';
+    $lang->msg_upgletyle_file_save_failed = 'Upgletyle could not complete the file operation. Check the target file, directory permissions and available disk space.';
     $lang->about_upgletyle = 'Upgletyle is a blog module running on XpressEngine.';
     $lang->msg_requried_version = "Upgletyle requires XE core version equal to or greater than %s.";
 

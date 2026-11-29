@@ -311,14 +311,17 @@
         function procUpgletyleInfoUpdate(){
             $oModuleController = &getController('module');
             $oModuleModel = &getModel('module');
-            $oUpgletyleModel = &getModel('upgletyle');
 
             if(in_array(strtolower('dispUpgletyleToolConfigInfo'),$this->custom_menu->hidden_menu)) return new BaseObject(-1,'msg_invalid_request');
 
             $args = Context::gets('upgletyle_title','upgletyle_content','permalink','permalink_userdefined','timezone');
-			if($args->permalink == 'permalink_userdefined') {
-				$args->permalink = ($args->permalink_userdefined)? $args->permalink_userdefined : 'archive';
-			}
+            if ($args->permalink === 'permalink_userdefined') {
+                $prefix = isset($args->permalink_userdefined) && $args->permalink_userdefined !== '' ? $args->permalink_userdefined : 'archive';
+                if (!is_string($prefix) || !preg_match('/^[a-zA-Z0-9_]{1,40}$/D', $prefix)) return new BaseObject(-1, 'msg_invalid_request');
+                $args->permalink = $prefix;
+            } else {
+                $args->permalink = 'permalink_default';
+            }
 
 			$args->module_srl = $this->module_srl;
             $output = executeQuery('upgletyle.updateUpgletyleInfo',$args);
@@ -329,20 +332,23 @@
             $output = $oModuleController->updateModule($module_info);
             if(!$output->toBool()) return $output;
 
-			$args = new stdClass();
-            $args->index_module_srl = $this->module_srl;
-            $args->default_language = Context::get('language');
-            $args->site_srl = $this->site_srl;
-            $output = $oModuleController->updateSite($args);
-            if(!$output->toBool()) return $output;
-
-            if(Context::get('delete_icon')=='Y') $this->deleteUpgletyleFavicon($this->module_srl);
+            if ($this->site_srl && Context::get('language')) {
+                $site = new stdClass();
+                $site->site_srl = $this->site_srl;
+                $site->default_language = Context::get('language');
+                $output = $oModuleController->updateSite($site);
+                if (!$output->toBool()) return $output;
+            }
 
             $favicon = Context::get('favicon');
-            if(Context::isUploaded()&&is_uploaded_file($favicon['tmp_name'])) $this->insertUpgletyleFavicon($this->module_srl,$favicon['tmp_name']);
+            if (isset($favicon['error']) && $favicon['error'] != UPLOAD_ERR_NO_FILE) {
+                if ($favicon['error'] != UPLOAD_ERR_OK || !$this->insertUpgletyleFavicon($this->module_srl, $favicon['tmp_name'])) return new BaseObject(-1, 'msg_upgletyle_file_save_failed');
+            } elseif (Context::get('delete_icon') == 'Y' && !$this->deleteUpgletyleFavicon($this->module_srl)) {
+                return new BaseObject(-1, 'msg_upgletyle_file_save_failed');
+            }
 
 			$this->setMessage('success_updated');
-			$returnUrl = Context::get('success_return_url') ? Context::get('success_return_url') : getNotEncodedUrl('', 'mid', 'upgletyle', 'act', 'dispUpgletyleToolConfigInfo','vid',Context::get('vid'));
+			$returnUrl = Context::get('success_return_url') ? Context::get('success_return_url') : getNotEncodedSiteUrl($this->upgletyle->domain, '', 'mid', $this->upgletyle->getMid(), 'act', 'dispUpgletyleToolConfigInfo');
 			$this->setRedirectUrl($returnUrl);
         }
 
@@ -351,14 +357,14 @@
             $path = $oUpgletyleModel->getUpgletyleFaviconPath($module_srl);
             if(!is_dir($path)) FileHandler::makeDir($path);
             $filename = sprintf('%sfavicon.ico', $path);
-            move_uploaded_file($source, $filename);
+            return move_uploaded_file($source, $filename);
         }
 
         function deleteUpgletyleFavicon($module_srl){
             $oUpgletyleModel = &getModel('upgletyle');
             $path = $oUpgletyleModel->getUpgletyleFaviconPath($module_srl);
             $filename = sprintf('%s/favicon.ico', $path);
-            FileHandler::removeFile($filename);
+            return !file_exists($filename) || FileHandler::removeFile($filename);
         }
 
         /**
@@ -1809,23 +1815,42 @@
 
             $oUpgletyleModel = &getModel('upgletyle');
             $skin_path = $oUpgletyleModel->getEditableSkinPath($this->module_srl);
-            if(!$skin_path) return new BaseObject(-1,'msg_not_writable');
+            if(!$skin_path) return new BaseObject(-1,'msg_upgletyle_file_save_failed');
 
             $skin_file_list = $oUpgletyleModel->getUpgletyleUserSkinFileList($this->module_srl);
+            $form = Context::getAll();
             foreach($skin_file_list as $file){
-                $content = Context::get($file);
-                if($this->_checkDisabledFunction($content)) return new BaseObject(-1,'msg_used_disabled_function');
-                FileHandler::writeFile($skin_path.$file, $content);
+                $field = 'skin_' . bin2hex($file);
+                if (!isset($form->$field)) $field = $file;
+                if (!isset($form->$field)) continue;
+                $content = $form->$field;
+                if ($content === file_get_contents($skin_path.$file)) continue;
+                if (!is_string($content) || $this->_checkDisabledFunction($content)) return new BaseObject(-1,'msg_used_disabled_function');
+                if (!$this->writeSkinFile($skin_path.$file, $content)) return new BaseObject(-1, 'msg_upgletyle_file_save_failed');
             }
+        }
+
+        private function writeSkinFile($path, $content) {
+            $dir = realpath(dirname($path));
+            if (!$dir || !is_writable($dir) || (file_exists($path) && !is_writable($path))) return false;
+            $temp = tempnam($dir, '.upgletyle-');
+            if ($temp === false) return false;
+            $mode = is_file($path) ? (fileperms($path) & 0777) : 0644;
+            if (dirname($temp) === $dir && file_put_contents($temp, $content) === strlen($content)
+                && chmod($temp, $mode) && rename($temp, $path)) {
+                FileHandler::invalidateOpcache($path);
+                return true;
+            }
+            unlink($temp);
+            return false;
         }
 
         function procUpgletyleToolUserImageUpload(){
             if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
-            if(!Context::isUploaded()) exit();
-            if(!$this->module_srl) exit();
-
+            if (!$this->module_srl) return new BaseObject(-1, 'msg_invalid_request');
             $image = Context::get('user_image');
-            if(!is_uploaded_file($image['tmp_name'])) exit();
+            if (!isset($image['error']) || $image['error'] != UPLOAD_ERR_OK || !is_uploaded_file($image['tmp_name']))
+                return new BaseObject(-1, 'msg_upgletyle_file_save_failed');
             if(!preg_match('/^[a-z0-9_-]+\.(gif|jpe?g|png)$/iD',$image['name']) || !@getimagesize($image['tmp_name'])) return new BaseObject(-1,'msg_invalid_request');
 
             $oUpgletyleModel = &getModel('upgletyle');
@@ -1838,8 +1863,7 @@
                 $filename = sprintf('%s.%s', md5($filename), $ext);
             }
 
-            if(file_exists($user_image_path . $filename)) @unlink($user_image_path . $filename);
-            if(!move_uploaded_file($image['tmp_name'], $user_image_path . $filename )) return false;
+            if (!move_uploaded_file($image['tmp_name'], $user_image_path . $filename)) return new BaseObject(-1, 'msg_upgletyle_file_save_failed');
 
             Context::set('msg',Context::getLang('success_upload'));
             $this->setTemplatePath($this->module_path.'tpl');
@@ -1855,7 +1879,8 @@
             $oUpgletyleModel = &getModel('upgletyle');
             $user_image_path = sprintf('%suser_images/',$oUpgletyleModel->getUpgletylePath($this->module_srl));
 
-            if(file_exists($user_image_path . $filename)) @unlink($user_image_path . $filename);
+            if (file_exists($user_image_path . $filename) && !FileHandler::removeFile($user_image_path . $filename))
+                return new BaseObject(-1, 'msg_upgletyle_file_save_failed');
             $this->setMessage('success_deleted');
         }
 
@@ -1933,12 +1958,12 @@
             unlink($archive);
             if(empty($files['upgletyle.html'])) return new BaseObject(-1,'msg_invalid_request');
             $skin_path = $oUpgletyleModel->getEditableSkinPath($this->module_srl);
-            if(!$skin_path) return new BaseObject(-1,'msg_not_writable');
+            if(!$skin_path) return new BaseObject(-1,'msg_upgletyle_file_save_failed');
             foreach($files as $name=>$contents) {
                 FileHandler::makeDir(dirname($skin_path.$name));
                 $contents = str_replace('__TEXTYLE_SKIN_PATH__',getNumberingPath($this->module_srl,3),$contents);
-                if(file_put_contents($skin_path.$name,$contents,LOCK_EX) !== strlen($contents))
-                    return new BaseObject(-1,'msg_not_writable');
+                if(!$this->writeSkinFile($skin_path.$name, $contents))
+                    return new BaseObject(-1,'msg_upgletyle_file_save_failed');
             }
 
             $this->setMessage('success_updated');
@@ -2024,7 +2049,7 @@
             );
             unset($match);
 
-            $disabled = '/('.implode($disabled, '|').')/i';
+            $disabled = '/('.implode('|', $disabled).')/i';
             preg_match_all('!<\!--@(.*?)-->!is', $str, $match1);
             preg_match_all('/ ([^(^ ]*) ?\(/i', ' '.join(' ',$match1[1]),$match_func1);
             preg_match_all('/{([^{]*)}/i',$str,$match2);
@@ -2071,186 +2096,76 @@
          * @brief action before module init
          **/
         function triggerModuleInitBefore(&$obj) {
-		
-			$up_act = Context::get('up_act');
-			switch($up_act)
-			{
-				case 'up-setup' :
-				  header('location:' . getNotEncodedUrl('', 'module', 'admin', 'act', 'dispUpgletyleAdminList'));
-				  Context::close();
-				  exit;				
-				  break;
-				case 'up-admin' :
-				  $obj->mid = 'upgletyle';
-				  $obj->act = 'dispUpgletyleToolLogin';
-				  Context::set('act','dispUpgletyleToolLogin');
-				  break;
-				case 'up-post' :
-				  $obj->mid = 'upgletyle';
-				  $obj->act = 'dispUpgletyleToolPostManageWrite';
-				  Context::set('act','dispUpgletyleToolPostManageWrite');
-				  break;
-			}
-			$this->_redirectToPermalink($obj);
-		}
+            if (!in_array(Context::getRequestMethod(), array('GET', 'HEAD'), true)) return;
+            $shortcut = Context::get('up_act');
+            $site = Context::get('site_module_info');
+            if (in_array($shortcut, array('up-admin', 'up-post', 'up-setup'), true) && empty($obj->act)) {
+                $mid = $shortcut === 'up-setup' ? null : $this->getShortcutMid($site, $obj->mid);
+                if ($mid) {
+                    $act = $shortcut === 'up-post' ? 'dispUpgletyleToolPostManageWrite'
+                        : (Context::get('is_logged') ? 'dispUpgletyleToolDashboard' : 'dispUpgletyleToolLogin');
+                    $url = getNotEncodedSiteUrl($site->domain, '', 'mid', $mid, 'act', $act);
+                } else {
+                    $url = getNotEncodedSiteUrl(Context::getDefaultUrl(), '', 'module', 'admin', 'act', 'dispUpgletyleAdminList');
+                }
+                header('Location: ' . $url);
+                Context::close();
+                exit;
+            }
+            $this->_redirectToPermalink($obj);
+        }
 
-		/**
-		 * @brief true if $url points at the exact page currently being requested
-		 * (used to avoid issuing a redirect that just sends the browser back to
-		 * the same URL, which would loop forever)
-		 **/
-		private function _isCurrentRequestUrl($url) {
-			$target_path = parse_url($url, PHP_URL_PATH);
-			$current_path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-			return $target_path !== null && $target_path === $current_path;
-		}
+        private function getShortcutMid($site, $mid) {
+            $model = getModel('module');
+            if ($mid) {
+                $blog = $model->getModuleInfoByMid($mid, $site->site_srl);
+                return $blog && $blog->module === 'upgletyle' ? $blog->mid : null;
+            }
+            if (isset($site->module) && $site->module === 'upgletyle') return $site->mid;
+            $blogs = $model->getMidList((object)array('site_srl' => $site->site_srl, 'module' => 'upgletyle'));
+            if (!is_array($blogs)) return null;
+            if (isset($blogs['upgletyle'])) return 'upgletyle';
+            if (count($blogs) === 1) {
+                $blog = reset($blogs);
+                return $blog->mid;
+            }
+            return null;
+        }
 
-		private function _getRequestUriPermalinkType() {
+        private function _redirectToPermalink(&$obj) {
+            if (!empty($obj->act) || (!empty($obj->module) && $obj->module !== 'upgletyle')) return;
+            if (empty($obj->document_srl) && empty($obj->entry)) return;
+            $legacy_date = !empty($obj->entry) && Context::get('p_year');
+            if (!Context::isAllowRewrite() && !$legacy_date) return;
 
-			$regexs = array(
-				'default' => '([0-9]+)',
-				'userdefined' => '([a-zA-Z0-9_]+)/([0-9]+)',
-				'shortdate' => '([0-9]{4})/([0-9]{2})/([^/]+)',
-				'fulldate' =>  '([0-9]{4})/([0-9]{2})/([0-9]{2})/([^/]+)',
-			);
+            $site = Context::get('site_module_info');
+            if (!$obj->document_srl) {
+                // Old date rules passed only an alias. Resolve it against the blog on this site.
+                $mid = $obj->mid ? $obj->mid : $this->getShortcutMid($site, null);
+                if (!$mid) return;
+                $document_srl = getModel('document')->getDocumentSrlByAlias($mid, $obj->entry);
+            } else {
+                $document_srl = $obj->document_srl;
+            }
+            if (!$document_srl) return;
+            $module = getModel('module')->getModuleInfoByDocumentSrl($document_srl);
+            if (!$module || $module->module !== 'upgletyle' || $module->site_srl != $site->site_srl) return;
 
-			$site_module_info = Context::get('site_module_info');		
-			if($site_module_info->site_srl && isSiteID($site_module_info->domain))	{
-				foreach($regexs as $key => $regex)
-					$regexs[$key] = '([a-zA-Z0-9_]+)/'.$regex;
-			}
-
-			$uri = $_SERVER['REQUEST_URI'];
-			if (stripos($uri, $_SERVER['SCRIPT_NAME']) === 0)
-			{
-				$uri = substr($uri, strlen($_SERVER['SCRIPT_NAME']));
-			}
-			elseif (strpos($uri, dirname($_SERVER['SCRIPT_NAME'])) === 0)
-			{
-				$uri = substr($uri, strlen(dirname($_SERVER['SCRIPT_NAME'])));
-			}
-			$path = parse_url($uri, PHP_URL_PATH);
-			$path = str_replace(array('//', '../'), '/', trim($path, '/'));
-
-			foreach($regexs as $key => $regex)
-			{
-				if(preg_match('#^' . $regex . '$#', $path, $matches))
-				{
-					return $key; 
-				}
-			}
-			return;
-		}
-
-		private function _redirectToPermalink(&$obj) {
-			$args = new stdClass();
-
-			if($obj->act) return;
-			if(!Context::isAllowRewrite()) return;
-
-
-			$oModuleModel = getModel('module');
-			$site_module_info = Context::get('site_module_info');
-
-			$p_year = Context::get('p_year'); Context::set('p_year', '');
-			$p_month = Context::get('p_month'); Context::set('p_month', '');
-			$p_day = Context::get('p_day'); Context::set('p_day', '');
-
-			if(!$obj->document_srl && $obj->entry)
-			{
-				$oDocumentModel = getModel('document');
-				$obj->document_srl = $oDocumentModel->getDocumentSrlByAlias('upgletyle', $obj->entry);
-				if($obj->document_srl)
-				{
-					Context::set('document_srl', $obj->document_srl);
-				}
-			}
-			if(!$obj->document_srl) return;
-
-			//return if module is not upgletyle
-			$module_info = $oModuleModel->getModuleInfoByDocumentSrl($obj->document_srl);
-			if(!$module_info || $module_info->module != 'upgletyle') return;
-			$obj->module = $module_info->module;
-
-			$oUpgletyle = new UpgletyleInfo($module_info->module_srl);
-			$requested_permalink_type = $this->_getRequestUriPermalinkType();
-
-			switch($oUpgletyle->getPermalinkType())
-			{
-				//Userdefined (http://localhost/userdefined/12345)
-				case 'userdefined' :
-					$permalink = $oUpgletyle->getUserdefinedPermalink();
-					$target_url = getUrl('', 'mid', $permalink, 'document_srl', $obj->document_srl);
-					if(($requested_permalink_type != 'userdefined' || $obj->mid != $permalink) && !$this->_isCurrentRequestUrl($target_url))
-					{
-						header('location:' . $target_url);
-						Context::close();
-						exit;
-					}
-					break;
-
-				//Default (http://localhost/12345)
-				case 'default' :
-					$target_url = getUrl('', 'document_srl', $obj->document_srl);
-					if($requested_permalink_type != 'default' && !$this->_isCurrentRequestUrl($target_url))
-					{
-						header('location:' . $target_url);
-						Context::close();
-						exit;
-					}
-					break;
-
-				//Fulldate (http://local/2014/01/15/DocumentEntry)
-				case 'fulldate' :
-					$oUpgletyleModel = getModel('upgletyle');
-					$oDocumentModel = getModel('document');
-					$entry = $oDocumentModel->getAlias($obj->document_srl);
-					$document_info = $oDocumentModel->getDocument($obj->document_srl);
-
-	 				if($requested_permalink_type != 'fulldate' && $entry)
-					{
-						$args->p_year = $document_info->getRegdate('Y');
-						$args->p_month = $document_info->getRegdate('m');
-						$args->p_day = $document_info->getRegdate('d');
-						$args->entry = $entry;
-
-						$target_url = $oUpgletyleModel->getPermalinkUrl('fulldate',$args);
-						if(!$this->_isCurrentRequestUrl($target_url))
-						{
-							header('location:' . $target_url);
-							Context::close();
-							exit;
-						}
-					}
-					break;
-
-				//Shortdate (http://local/2014/01/DocumentEntry)
-				case 'shortdate' :
-					$oUpgletyleModel = getModel('upgletyle');
-					$oDocumentModel = getModel('document');
-					$entry = $oDocumentModel->getAlias($obj->document_srl);
-					$document_info = $oDocumentModel->getDocument($obj->document_srl);
-
-	 				if($requested_permalink_type != 'shortdate' && $entry)
-					{
-						$args->p_year = $document_info->getRegdate('Y');
-						$args->p_month = $document_info->getRegdate('m');
-						$args->entry = $entry;
-
-						$target_url = $oUpgletyleModel->getPermalinkUrl('shortdate',$args);
-						if(!$this->_isCurrentRequestUrl($target_url))
-						{
-							header('location:' . $target_url);
-							Context::close();
-							exit;
-						}
-
-					}
-					break;
-			}
-			$obj->mid = $module_info->mid;
-			Context::set('mid', $obj->mid);
-		}
+            $blog = getModel('upgletyle')->getUpgletyle($module->module_srl);
+            $args = (object)array('mid' => $module->mid, 'domain' => $site->domain, 'document_srl' => $document_srl,
+                'prefix' => $blog->getUserdefinedPermalink());
+            $url = getModel('upgletyle')->getPermalinkUrl($blog->getPermalinkType(), $args);
+            if ($legacy_date || parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) !== parse_url($url, PHP_URL_PATH)) {
+                header('Location: ' . $url);
+                Context::close();
+                exit;
+            }
+            // The core checks the document's actual MID after this trigger has run.
+            $obj->mid = $module->mid;
+            $obj->document_srl = $document_srl;
+            Context::set('mid', $obj->mid);
+            Context::set('document_srl', $document_srl);
+        }
 
         /**
          * @brief action forward apply layout

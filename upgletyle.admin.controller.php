@@ -600,25 +600,25 @@
 		function exportUpgletyle($site_srl,$export_type='ttxml'){
             $args = new stdClass();
             require_once($this->module_path.'libs/exportUpgletyle.php');
-			//$this->deleteExport($site_srl);
-
-			$path = './files/cache/upgletyle/export/' . getNumberingPath($site_srl);
-			FileHandler::makeDir($path);
-			$file = $path.sprintf('tt-%s.xml',date('YmdHis'));
-
-			// $upgletyle_srl 
-			$oModuleModel = &getModel('module');
-			$site_info = $oModuleModel->getSiteInfo($site_srl);
-			$upgletyle_srl = $site_info->index_module_srl;
-
-			$oExport = new TTXMLExport($file);
-			$oExport->setUpgletyle($upgletyle_srl);
-			$oExport->exportFile();
-
-			$args->site_srl = $site_srl;
-			$args->export_file = $file;
-			$output = executeQuery('upgletyle.updateExport',$args);
-			if(!$output->toBool()) return $output;
+            $path = './files/cache/upgletyle/export/' . getNumberingPath($site_srl);
+            FileHandler::makeDir($path);
+            $dir = realpath($path);
+            if (!$dir || !is_writable($dir)) return new BaseObject(-1, 'msg_upgletyle_file_save_failed');
+            $temp = tempnam($dir, 'tt-');
+            if ($temp === false) return new BaseObject(-1, 'msg_upgletyle_file_save_failed');
+            $file = $path.basename($temp).'.xml';
+            $site = getModel('module')->getSiteInfo($site_srl);
+            $export = new TTXMLExport($temp);
+            $export->setUpgletyle($site->index_module_srl);
+            if (dirname($temp) !== $dir || !$export->exportFile() || !rename($temp, $file)) {
+                unlink($temp);
+                return new BaseObject(-1, 'msg_upgletyle_file_save_failed');
+            }
+            $args->site_srl = $site_srl;
+            $args->export_file = $file;
+            $output = executeQuery('upgletyle.updateExport', $args);
+            if (!$output->toBool()) FileHandler::removeFile($file);
+            return $output;
 		}
 
 		function procUpgletyleAdminExport(){
@@ -631,15 +631,17 @@
 			
 			$args->site_srl = $site_srl;
 			$output = executeQuery('upgletyle.getExport',$args);
+			if(!$output->toBool()) return $output;
 			if(!$output->data){
 				if(!$args->export_type || $args->export_type!='xexml') $args->export_type='ttxml';
 				$logged_info = Context::get('logged_info');
 				$args->module_srl = $this->module_srl;
 				$args->member_srl = $logged_info->member_srl;
 				$output = executeQuery('upgletyle.insertExport',$args);
+				if(!$output->toBool()) return $output;
 			}
 
-			$this->exportUpgletyle($site_srl,$export_type);
+			return $this->exportUpgletyle($site_srl,$export_type);
 		}
 
 		function procUpgletyleAdminDeleteExportUpgletyle(){

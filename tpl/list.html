@@ -1,7 +1,7 @@
 <load target="filter/insert_upgletyle.xml" />
 <include target="./header.html" />
 <ul class="x_nav x_nav-tabs">
-	<li class="x_active"|cond="$act=='dispUpgletyleAdminList'"><a href="{getUrl('act','dispUpgletyleAdminList','module_srl','')}">{$lang->cmd_upgletyle_list}</a></li>
+	<li class="x_active"|cond="$act=='dispUpgletyleAdminList'"><a href="{getSiteUrl(Context::getDefaultUrl(),'','up_act','up-setup')}">{$lang->cmd_upgletyle_list}</a></li>
 	<li class="x_active"|cond="$act=='dispUpgletyleAdminTextyleList'" cond="$use_textyle"><a href="{getUrl('act','dispUpgletyleAdminTextyleList','module_srl','')}">{$lang->cmd_textyle_list}</a></li>
 	<li class="x_active"|cond="$act=='dispUpgletyleAdminInsert'"><a href="{getUrl('act','dispUpgletyleAdminInsert','module_srl')}">{$lang->cmd_upgletyle_creation}</a></li>
 	<li class="x_active"|cond="$act=='dispUpgletyleAdminCustomMenu'"><a href="{getUrl('act','dispUpgletyleAdminCustomMenu','module_srl')}">{$lang->cmd_upgletyle_custom_menu}</a></li>

@@ -187,8 +187,7 @@
             Context::set('profile_url', getSiteUrl($this->upgletyle->domain,'','mid',$this->module_info->mid,'act','dispUpgletyleProfile'));
             Context::set('guestbook_url', getSiteUrl($this->upgletyle->domain,'','mid',$this->module_info->mid,'act','dispUpgletyleGuestbook'));
             Context::set('tag_url', getSiteUrl($this->upgletyle->domain,'','mid',$this->module_info->mid,'act','dispUpgletyleTag'));
-            if(Context::get('is_logged')) Context::set('admin_url', getSiteUrl($this->upgletyle->domain,'','mid',$this->module_info->mid,'act','dispUpgletyleToolDashboard'));
-            else Context::set('admin_url', getSiteUrl($upgletyle->domain,'','mid','upgletyle','act','dispUpgletyleToolLogin'));
+            Context::set('admin_url', getSiteUrl($this->upgletyle->domain, '', 'up_act', 'up-admin', 'mid', $this->upgletyle->getMid()));
             Context::set('upgletyle_title', $this->upgletyle->get('upgletyle_title'));
             Context::set('textyle_title', $this->upgletyle->get('upgletyle_title')); //for textyle skins
 			if($this->upgletyle->get('post_use_prefix')=='Y' && $this->upgletyle->get('post_prefix')) Context::set('post_prefix', $this->upgletyle->get('post_prefix'));
@@ -369,21 +368,10 @@
             Context::set('editor', $editor);
             Context::set('editor_skin', $option->skin);
 
-            // permalink
-            $permalink = '';
-            if(isSiteID($this->upgletyle->domain)){
-                if(Context::isAllowRewrite()){
-                    $permalink = getFullSiteUrl($this->upgletyle->domain,'') . '/entry/';
-                }else{
-                    $permalink = getFullSiteUrl($this->upgletyle->domain).'?vid='.$this->upgletyle->domain . '&mid='.Context::get('mid').'&entry=';
-                }
-            }else{
-                if(Context::isAllowRewrite()){
-                    $permalink = getFullSiteUrl($this->upgletyle->domain,'').'entry/';
-                }else{
-                    $premalink = getFullSiteUrl($this->upgletyle->domain,'','mid',Context::get('mid')).'&entry=';
-                }
-            }
+            // Keep the alias last so legacy skins can append the entry title.
+            $permalink = getFullSiteUrl($this->upgletyle->domain, '', 'mid', $this->upgletyle->getMid());
+            if (Context::isAllowRewrite()) $permalink = rtrim($permalink, '/') . '/entry/';
+            else $permalink .= '&amp;entry=';
             Context::set('permalink',$permalink);
             $oUpgletyleModel = &getModel('upgletyle');
 
@@ -1236,7 +1224,7 @@
 				}
             }
             foreach($skin_file_list as $file){
-				if(!in_array($file,$skin_file_content)){
+				if(!isset($skin_file_content[$file])){
 					$skin_file_content[$file] = FileHandler::readFile($skin_path . $file);
 				}
             }
@@ -1270,6 +1258,12 @@
         }
 
         function dispUpgletyleToolConfigInfo(){
+            $example = (object)array('domain' => $this->upgletyle->domain, 'mid' => $this->upgletyle->getMid(), 'document_srl' => 123);
+            $model = getModel('upgletyle');
+            $example->prefix = $this->upgletyle->getUserdefinedPermalink();
+            if (!$example->prefix) $example->prefix = 'archive';
+            Context::set('default_permalink_example', $model->getPermalinkUrl('default', $example));
+            Context::set('custom_permalink_example', $model->getPermalinkUrl('userdefined', $example));
             Context::set('langs', Context::loadLangSelected());
 
             Context::set('time_zone_list', $GLOBALS['time_zone']);
@@ -1731,11 +1725,7 @@
                     $mostPopularBlogs = $this->getDocumentItems('upgletyle.getTopViewDocumentsInDateRange', $args);
                     foreach($mostPopularBlogs->data as $popularBlog){
                     	$popularBlog->variables['relative_date'] = $this->zdateRelative($popularBlog->getRegdateTime());
-                    	if($popularBlog->get('alias_title')){
-                    		$popularBlog->variables['url'] = getSiteUrl().$this->upgletyle->domain.'/entry/'.$popularBlog->get('alias_title');
-                    	}else{
-                    		$popularBlog->variables['url'] = getSiteUrl().$this->upgletyle->domain.'/'.$popularBlog->get('document_srl');
-                    	}
+                    $popularBlog->variables['url'] = getSiteUrl($this->upgletyle->domain, '', 'mid', $this->upgletyle->getMid(), 'document_srl', $popularBlog->document_srl);
                     }
                     Context::set('mostPopularBlogs', $mostPopularBlogs->data);
 
@@ -1747,11 +1737,7 @@
                     $allPopularBlogs = $this->getDocumentItems('upgletyle.getAllTimeTopViewDocuments', $args);
                 	foreach($allPopularBlogs->data as $popularBlog){
                     	$popularBlog->variables['relative_date'] = $this->zdateRelative($popularBlog->getRegdateTime());
-                		if($popularBlog->get('alias_title')){
-                    		$popularBlog->variables['url'] = getSiteUrl().$this->upgletyle->domain.'/entry/'.$popularBlog->get('alias_title');
-                    	}else{
-                    		$popularBlog->variables['url'] = getSiteUrl().$this->upgletyle->domain.'/'.$popularBlog->get('document_srl');
-                    	}
+                    $popularBlog->variables['url'] = getSiteUrl($this->upgletyle->domain, '', 'mid', $this->upgletyle->getMid(), 'document_srl', $popularBlog->document_srl);
                     }
                     Context::set('allPopularBlogs', $allPopularBlogs->data);
                 }
@@ -1778,11 +1764,7 @@
 		                    }
 						}
 						$document->variables['relative_date'] = $this->zdateRelative($document->getRegdateTime());
-	                		if($document->get('alias_title')){
-	                    		$document->variables['url'] = getSiteUrl().$this->upgletyle->domain.'/entry/'.$document->get('alias_title');
-	                    	}else{
-	                    		$document->variables['url'] = getSiteUrl().$this->upgletyle->domain.'/'.$document->get('document_srl');
-	                    	}
+                    $document->variables['url'] = getSiteUrl($this->upgletyle->domain, '', 'mid', $this->upgletyle->getMid(), 'document_srl', $document->document_srl);
 	                }
 				}
                 arsort($recentTags);

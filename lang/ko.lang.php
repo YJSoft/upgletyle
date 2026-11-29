@@ -6,6 +6,7 @@
      **/
 
     $lang->upgletyle = 'Upgletyle';
+    $lang->msg_upgletyle_file_save_failed = '업글타일 파일 변경을 완료하지 못했습니다. 대상 파일과 폴더의 쓰기 권한 및 저장 공간을 확인해 주세요.';
     $lang->about_upgletyle = 'Upgletyle은 XpressEngine의 블로그 전문 모듈입니다.';
     $lang->msg_requried_version = "Upgletyle은 XE코어 %s 버전 이상에서 동작합니다.";
 

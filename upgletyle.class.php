@@ -55,78 +55,47 @@
             array('moduleHandler.init', 'upgletyle', 'controller', 'triggerModuleInitBefore', 'before')
         );
 
-		var $htaccess = "# upgletyle start\nRewriteRule ^(up\-[a-zA-Z0-9_]+)$ ./index.php?up_act=$1 [L,QSA]\nRewriteRule ^([a-zA-Z0-9_]+)/(up\-[a-zA-Z0-9_]+)$ ./index.php?vid=$1&up_act=$2 [L,QSA]\nRewriteRule ^([a-zA-Z0-9_]+)/([0-9]{4})/([0-9]{2})/([^/]+)$ ./index.php?vid=$1&p_year=$2&p_month=$3&entry=$4 [L,QSA]\nRewriteRule ^([a-zA-Z0-9_]+)/([0-9]{4})/([0-9]{2})/([0-9]{2})/([^/]+)$ ./index.php?vid=$1&p_year=$2&p_month=$3&p_day=$4&entry=$5 [L,QSA]\nRewriteRule ^([0-9]{4})/([0-9]{2})/([^/]+)$ ./index.php?p_year=$1&p_month=$2&entry=$3 [L,QSA]\nRewriteRule ^([0-9]{4})/([0-9]{2})/([0-9]{2})/([^/]+)$ ./index.php?p_year=$1&p_month=$2&p_month=$3&entry=$4 [L,QSA]\n# upgletyle end\n\n";
+        private function installTriggers() {
+            $model = getModel('module');
+            $controller = getController('module');
+            foreach ($this->add_triggers as $trigger) {
+                list($name, $module, $type, $method, $position) = $trigger;
+                if ($model->getTrigger($name, $module, $type, $method, $position)) continue;
+                $result = $controller->insertTrigger($name, $module, $type, $method, $position);
+                if (!$result->toBool() && !$model->getTrigger($name, $module, $type, $method, $position)) return $result;
+            }
+            return new BaseObject();
+        }
 
-        /**
-         * @brief module install
-         **/
         function moduleInstall() {
-            $oModuleController = &getController('module');
-
-            foreach($this->add_triggers as $trigger) {
-                $oModuleController->insertTrigger($trigger[0], $trigger[1], $trigger[2], $trigger[3], $trigger[4]);
-            }
-
-			//.htaccess modify on install process
-			$htaccess = FileHandler::readFile(_XE_PATH_.'.htaccess');
-			if(!preg_match('/# upgletyle start/', $htaccess)) 
-			{
-				$find = "#shop / vid / [category|product] / identifier";
-				$buff = str_replace($find, $this->htaccess.$find, $htaccess);
-				FileHandler::writeFile(_XE_PATH_.'.htaccess', $buff);
-			}
+            $result = $this->installTriggers();
+            // XE's install controller discards the return value from moduleInstall().
+            if (!$result->toBool()) throw new Exception('msg_db_query_failed');
+            return $result;
         }
 
-        /**
-         * @brief check for update method
-         **/
         function checkUpdate() {
-            $oDB = &DB::getInstance();
-            $oModuleModel = &getModel('module');
-
-            foreach($this->add_triggers as $trigger) {
-                if(!$oModuleModel->getTrigger($trigger[0], $trigger[1], $trigger[2], $trigger[3], $trigger[4])) return true;
+            $model = getModel('module');
+            foreach ($this->add_triggers as $trigger) {
+                if (!$model->getTrigger($trigger[0], $trigger[1], $trigger[2], $trigger[3], $trigger[4])) return true;
             }
-
-			//colum check
-			if(!$oDB->isColumnExists("upgletyle","category_list_count")) return true;
-			if(!$oDB->isColumnExists("upgletyle","permalink")) return true;
-
-			//.htaccess check
-			$htaccess = FileHandler::readFile(_XE_PATH_.'.htaccess');
-			if(!preg_match('/# upgletyle start/', $htaccess)) return true;
-
-            return false;
+            $db = DB::getInstance();
+            return !$db->isColumnExists('upgletyle', 'category_list_count') || !$db->isColumnExists('upgletyle', 'permalink');
         }
 
-        /**
-         * @brief module update
-         **/
         function moduleUpdate() {
-            $oDB = &DB::getInstance();
-            $oModuleModel = &getModel('module');
-            $oModuleController = &getController('module');
+            $result = $this->installTriggers();
+            if (!$result->toBool()) return $result;
 
-            foreach($this->add_triggers as $trigger) {
-                if(!$oModuleModel->getTrigger($trigger[0], $trigger[1], $trigger[2], $trigger[3], $trigger[4])) {
-                    $oModuleController->insertTrigger($trigger[0], $trigger[1], $trigger[2], $trigger[3], $trigger[4]);
-                }
+            $db = DB::getInstance();
+            if (!$db->isColumnExists('upgletyle', 'category_list_count')) {
+                $db->addColumn('upgletyle', 'category_list_count', 'number', 2, 30, true);
             }
-
-			//post_list_count 컬럼 추가
-			if(!$oDB->isColumnExists("upgletyle","category_list_count")) $oDB->addColumn('upgletyle',"category_list_count","varchar",2,30,true);
-			if(!$oDB->isColumnExists("upgletyle","permalink")) $oDB->addColumn('upgletyle',"permalink","varchar",40,'permalink_default',true);
-
-			//.htaccess update
-			$htaccess = FileHandler::readFile(_XE_PATH_.'.htaccess');
-			$find = "#shop / vid / [category|product] / identifier";
-			if(strpos($htaccess,'# upgletyle start') === false && strpos($htaccess,$find) !== false)
-            {
-                $buff = str_replace($find, $this->htaccess.$find, $htaccess);
-                FileHandler::writeFile(_XE_PATH_.'.htaccess', $buff);
+            if (!$db->isColumnExists('upgletyle', 'permalink')) {
+                $db->addColumn('upgletyle', 'permalink', 'varchar', 40, 'permalink_default');
             }
-
-			return new BaseObject(0, 'success_updated');
+            if ($this->checkUpdate()) return new BaseObject(-1, 'msg_db_query_failed');
+            return new BaseObject(0, 'success_updated');
         }
 
         /**

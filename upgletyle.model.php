@@ -410,7 +410,7 @@
 
         function getUpgletyleUserSkinFileList($module_srl){
             $path = $this->getInstalledSkinPath($module_srl);
-            return $path ? FileHandler::readDir($path,'/\.(html?|css)$/iD') : array();
+            return $path ? FileHandler::readDir($path,'/^(.+\.(?:html?|css))$/iD') : array();
         }
 
         function getUpgletyleAPITest() {
@@ -568,83 +568,19 @@
 		}
 
 
-		function getPermalinkUrl($type='default',$args)
-		{
-
-			// retrieve virtual site information				
-			$site_module_info = Context::get('site_module_info');
-
-			// If $domain, $vid are not set, use current site information
-			if($site_module_info->domain && isSiteID($site_module_info->domain))
-			{
-				$vid = $site_module_info->domain;
-			}
-			else
-			{
-				$domain = $site_module_info->domain;
-			}
-
-			// if $domain is set, compare current URL. If they are same, remove the domain, otherwise link to the domain.
-			if($domain)
-			{
-				$domain_info = parse_url($domain);
-				$current_info = parse_url(($_SERVER['HTTPS'] == 'on' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . getScriptPath());
-
-				if($domain_info['host'] . $domain_info['path'] == $current_info['host'] . $current_info['path']) unset($domain);
-				else
-				{
-					$domain = preg_replace('/^(http|https):\/\//i', '', trim($domain));
-					if(substr_compare($domain, '/', -1) !== 0)
-					{
-						$domain .= '/';
-					}
-				}
-			}	
-
-
-			$args->p_month = sprintf("%02d",$args->p_month);
-			$args->p_day = sprintf("%02d",$args->p_day);
-
-			$target_map = array(
-				'default' => $args->document_srl,
-				'fulldate' => "$args->p_year/$args->p_month/$args->p_day/$args->entry",
-				'shortdate' => "$args->p_year/$args->p_month/$args->entry",
-			);
-			$query = $target_map[$type];
-
-			// If using SSL always
-			$_use_ssl = Context::get('_use_ssl');
-			if($_use_ssl == 'always')
-			{
-				$query = Context::getRequestUri(ENFORCE_SSL, $domain) . $query;
-				// optional SSL use
-			}
-			elseif($_use_ssl == 'optional')
-			{
-				$ssl_mode = ($get_vars['act'] && Context::isExistsSSLAction($get_vars['act'])) ? ENFORCE_SSL : RELEASE_SSL;
-				$query = Context::getRequestUri($ssl_mode, $domain) . $query;
-				// no SSL
-			}
-			else
-			{
-				// currently on SSL but target is not based on SSL
-				if($_SERVER['HTTPS'] == 'on')
-				{
-					$query = Context::getRequestUri(ENFORCE_SSL, $domain) . $query;
-				}
-				else if($domain) // if $domain is set
-				{
-					$query = Context::getRequestUri(FOLLOW_REQUEST_SSL, $domain) . $query;
-				}
-				else
-				{
-					$query = getScriptPath() . $query;
-				}
-			}
-
-			return $query;
-			//return htmlspecialchars($query, ENT_COMPAT | ENT_HTML401, 'UTF-8', FALSE);
-		}
+        function getPermalinkUrl($type = 'default', $args = null) {
+            $site = Context::get('site_module_info');
+            $domain = isset($args->domain) ? $args->domain : $site->domain;
+            $mid = isset($args->mid) ? $args->mid : Context::get('mid');
+            if (!$mid) $mid = $site->mid;
+            if (!empty($args->document_srl)) {
+                if (Context::isAllowRewrite() && $type === 'userdefined' && !empty($args->prefix)) $mid = $args->prefix;
+                elseif (Context::isAllowRewrite() && !isSiteID((string)$domain)) $mid = '';
+                return getNotEncodedSiteUrl($domain, '', 'mid', $mid, 'document_srl', $args->document_srl);
+            }
+            // Older callers of the date formats may supply only an entry title.
+            return getNotEncodedSiteUrl($domain, '', 'mid', $mid, 'entry', isset($args->entry) ? $args->entry : '');
+        }
 
 	}
 ?>

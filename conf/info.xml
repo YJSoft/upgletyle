@@ -4,8 +4,8 @@
     <title xml:lang="en">Upgletyle</title>
     <description xml:lang="ko">XpressEngine 기반의 블로그 전용 모듈 입니다.</description>
     <description xml:lang="en">Upgletyle is an exclusive blog module based on the XpressEngine.</description>
-    <version>0.1.5</version>
-    <date>2026-11-29</date>
+    <version>0.1.6</version>
+    <date>2026-11-30</date>
     <category>package</category>
     <author email_address="admin@upgle.com" link="http://www.upgle.com">
         <name xml:lang="ko">Upgle</name>

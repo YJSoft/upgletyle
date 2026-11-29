@@ -10,6 +10,7 @@ class ExportUpgletyle{
 	var $language;
 	var $timezone;
 	var $fp;
+	var $write_failed = false;
 
 	function UpgletyleExportObject($export_file){
 		$export_file = FileHandler::getRealPath($export_file);
@@ -17,19 +18,24 @@ class ExportUpgletyle{
 	}
 
 	function exportFile(){
+		if (!$this->fp) return false;
 		$this->writeSetting();
 		$this->writeCategoryList();
 		$this->writePostList();
 		$this->writeGuestbookList();
-		$this->close();
+		return $this->close();
 	}
 
 	function close(){
-		if($this->fp) fclose($this->fp);
+		if (!$this->fp) return false;
+		$flushed = fflush($this->fp);
+		$closed = fclose($this->fp);
+		$this->fp = null;
+		return $flushed && $closed && !$this->write_failed;
 	}
 
 	function _write($content){
-		if($this->fp && $content) fwrite($this->fp,$content);
+		if (!$this->write_failed && $content !== '' && (!$this->fp || fwrite($this->fp, $content) !== strlen($content))) $this->write_failed = true;
 	}
 
 	function setUpgletyle($module_srl){
@@ -37,15 +43,16 @@ class ExportUpgletyle{
 		$oUpgletyleModel = &getModel('upgletyle');
 		$this->oUpgletyle = $oUpgletyleModel->getUpgletyle($module_srl);
 		$this->module_srl = $module_srl;
-		$this->site_srl = $oUpgletyle->site_srl;
+		$this->site_srl = $this->oUpgletyle->site_srl;
 
 		$oModuleModel = &getModel('module');
 		$this->site_info = $oModuleModel->getSiteInfo($this->site_srl);
 
 		// setting
-		$setting->language = $oUpgletyle->default_language;
+		$setting->title = htmlspecialchars($this->oUpgletyle->getUpgletyleTitle(), ENT_QUOTES, 'UTF-8');
+		$setting->language = $this->oUpgletyle->default_language;
 		$setting->domain = Context::getDefaultUrl();
-		$setting->timezone = $oUpgletyle->timezone;
+		$setting->timezone = $this->oUpgletyle->timezone;
 		$this->setting = $setting;
 	}
 
@@ -167,7 +174,7 @@ class TTXMLExport extends ExportUpgletyle{
 
 	function close(){
 		$this->_write('</blog>');
-		parent::close();
+		return parent::close();
 	}
 
 	function writeSetting(){
@@ -448,7 +455,7 @@ class TTXMLExport extends ExportUpgletyle{
 	function _writeAttachmentList($document_srl){
 		$oFileModel = &getModel('file');
 		$file_list = $oFileModel->getFiles($document_srl);
-		if(count($file_list)) {
+		if($file_list) {
 			foreach($file_list as $file) {
 				if(file_exists(FileHandler::getRealPath($file->uploaded_filename))) $this->_writeAttachment($file);
 			}
@@ -507,7 +514,7 @@ class TTXMLExport extends ExportUpgletyle{
 		$this->_write("<category>\r\n");
 		$this->_write(sprintf("<name>%s</name>\r\n",$category->text));
 		$this->_write(sprintf("<priority>%s</priority>\r\n",$k));
-		if(count($category->children)){
+		if(!empty($category->children)){
 			foreach($category->children as $k => $c){
 				$this->_writeCategory($c);
 			}

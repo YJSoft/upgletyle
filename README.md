@@ -12,11 +12,13 @@ Upgletyle Blogging Tool
 /XE설치위치/modules/upgletyle/
 
 
-### XE 비공식 패치판 0.1.5
+### XE 비공식 패치판 0.1.6
 
 이 저장소의 `xe` 브랜치는 UPGLE의 업글타일 0.1.4에서 분기했습니다. YJSoft가 PHP 5.3~8.4 호환성과 XE의 사이트 번호 기반 분양·관리 동작을 정비했습니다. [원본 업글타일](https://github.com/upgle/upgletyle/tree/5ab0d91d9a0f77c968efd3b8e12303232fce1831)
 
-가상사이트 관리가 반영된 XE 코어 master에서 `modules/upgletyle`에 설치하고 관리자에서 모듈 업데이트를 실행하세요. 로컬 블로그, VID형 블로그, 도메인형 블로그를 지원합니다. 기존 블로그의 글과 사이트 번호는 그대로 사용합니다. [XE 코어](https://github.com/YJSoft/xe-core/tree/master)
+가상사이트 관리가 반영된 XE 코어 master의 쉬운설치에서 업글타일을 설치하거나 업데이트할 수 있습니다. 설치 경로는 `modules/upgletyle`입니다. 대시보드에 모듈 설치 또는 업데이트가 표시되면 실행하세요. 로컬 블로그, VID형 블로그, 도메인형 블로그를 지원합니다. 기존 블로그의 글과 사이트 번호는 그대로 사용합니다. [XE 코어](https://github.com/YJSoft/xe-core/tree/master)
+
+블로그 관리 바로가기는 `index.php?up_act=up-admin`, 새 글 쓰기는 `index.php?up_act=up-post`, 전체 블로그 관리는 `index.php?up_act=up-setup`입니다. 한 사이트에 블로그가 여럿이면 `&mid=블로그MID`를, VID 방식 가상사이트라면 `&vid=사이트ID`를 붙이세요. 예전 날짜형 고유주소를 선택한 블로그도 문서번호 주소를 사용합니다. 서버에 이전 날짜 규칙이 남아 있고 주소에서 블로그를 식별할 수 있으면 기존 날짜 링크도 새 주소로 연결됩니다.
 
 블로그에 게시판이나 별도 페이지를 추가하는 추가 메뉴는 VID 또는 도메인으로 분양한 블로그에서 관리합니다. 기본 사이트 안의 로컬 블로그에서 이 기능이 필요하면 업글타일 관리 화면에서 먼저 VID나 도메인을 지정하세요.
 

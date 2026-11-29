@@ -357,22 +357,14 @@
         }
 
         function getPermalinkType() {
-			$type_arr = array('permalink_default','permalink_fulldate','permalink_shortdate');
-			if(in_array($this->get('permalink'),$type_arr)) {
-				$permalink_type = str_replace('permalink_','',$this->get('permalink'));
-			}
-			else {
-				$permalink_type = 'userdefined';
-			}
-
-            return $permalink_type;
+            $value = $this->get('permalink');
+            if (!$value || in_array($value, array('permalink_default', 'permalink_fulldate', 'permalink_shortdate'), true)) return 'default';
+            return preg_match('/^[a-zA-Z0-9_]{1,40}$/D', $value) ? 'userdefined' : 'default';
         }
-		function getUserdefinedPermalink() {
-			$type_arr = array('permalink_default','permalink_fulldate','permalink_shortdate');
-			if(!in_array($this->get('permalink'),$type_arr)) {
-				return $this->get('permalink');
-			}
-			else return;
-		}
+
+        function getUserdefinedPermalink() {
+            return $this->getPermalinkType() === 'userdefined' ? $this->get('permalink') : null;
+        }
+
    }
 ?>

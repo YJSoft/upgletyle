@@ -19,6 +19,7 @@
         }
 
         function dispUpgletyleAdminList() {
+            $args = new stdClass();
             $vars = Context::getRequestVars();
             $oUpgletyleModel = &getModel('upgletyle');
 
@@ -43,11 +44,12 @@
         }
 
         function dispUpgletyleAdminTextyleList() {
+			$args = new stdClass();
 			global $lang;
 
             $oUpgletyleModel = &getModel('upgletyle');
 			$use_textyle = $oUpgletyleModel->moduleExistCheck('textyle');
-			if(!$use_textyle) return new Object(-1,'msg_invalid_request');
+			if(!$use_textyle) return new BaseObject(-1,'msg_invalid_request');
 
             $vars = Context::getRequestVars();
             $oTextyleModel = &getModel('textyle');
@@ -192,6 +194,7 @@
         }
 
         function dispUpgletyleAdminExportList(){
+			$args = new stdClass();
 			$args->page = Context::get('page');
 			$output = executeQueryArray('upgletyle.getExportList',$args);			
 			Context::set('export_list',$output->data);

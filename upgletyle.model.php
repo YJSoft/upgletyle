@@ -20,6 +20,7 @@
             static $custom_menu = null;
 
             if(is_null($custom_menu)) {
+                $custom_menu = new stdClass();
                 $oModuleModel = &getModel('module');
                 $config = $oModuleModel->getModuleConfig('upgletyle');
                 $custom_menu->hidden_menu = $config->hidden_menu;
@@ -57,6 +58,7 @@
          * @brief get member upgletyle
          **/
         function getMemberUpgletyle($member_srl = 0) {
+            $args = new stdClass();
             if(!$member_srl && !Context::get('is_logged')) return new UpgletyleInfo();
 
             if(!$member_srl) {
@@ -122,6 +124,7 @@
          * @brief return upgletyle count
          **/
         function getUpgletyleCount($member_srl = null) {
+            $args = new stdClass();
             if(!$member_srl) {
                 $logged_info = Context::get('logged_info');
                 $member_srl = $logged_info->member_srl;
@@ -135,6 +138,7 @@
         }
 
         function getUpgletyleGuestbookList($vars){
+            $args = new stdClass();
             $oMemberModel = &getModel('member');
             $oUpgletyleController = &getController('upgletyle');
             $logged_info = Context::get('logged_info');
@@ -144,7 +148,10 @@
             $args->list_count = $vars->list_count;
             if($vars->search_keyword) $args->content_search = $vars->search_keyword;
             $output = executeQueryArray('upgletyle.getUpgletyleGuestbookList',$args);
-            if(!$output->toBool() || !$output->data) return array();
+            if(!$output->toBool() || !$output->data) {
+                $output->data = array();
+                return $output;
+            }
 
             foreach($output->data as $key => $val) {
 
@@ -171,6 +178,7 @@
         }
 
         function getUpgletyleGuestbook($upgletyle_guestbook_srl){
+            $args = new stdClass();
             $oMemberModel = &getModel('member');
 
             $args->upgletyle_guestbook_srl = $upgletyle_guestbook_srl;
@@ -188,6 +196,7 @@
 
 		function getUpgletyleGuestbookAllCount($module_srl)
 		{
+			$args = new stdClass();
 			$args->module_srl = $module_srl;
 			$output = executeQuery('upgletyle.getUpgletyleGuestbookCount', $args);
 			$total_count = $output->data->count;
@@ -201,6 +210,7 @@
         }
 
         function getUpgletyleDenyList($module_srl){
+            $args = new stdClass();
             $args->module_srl = $module_srl;
             $cache_file = $this->getDenyCacheFile($module_srl);
 
@@ -286,6 +296,7 @@
         }
 
         function getSubscriptionMinPublishDate($module_srl){
+            $args = new stdClass();
             $args->module_srl = $module_srl;
             $output = executeQuery('upgletyle.getUpgletyleSubscriptionMinPublishDate', $args);
 
@@ -293,6 +304,7 @@
         }
 
         function getSubscriptionByDocumentSrl($document_srl){
+            $args = new stdClass();
             $args->document_srl = $document_srl;
             $output = executeQueryArray('upgletyle.getUpgletyleSubscriptionByDocumentSrl',$args);
 
@@ -334,6 +346,7 @@
         }
 
         function getUpgletyleSupporterList($module_srl,$YYYYMM="",$sort_index="total_count"){
+            $args = new stdClass();
             $oMemberModel = &getModel('member');
             $oModuleModel = &getModel('module');
 
@@ -402,7 +415,9 @@
         }
 
         function getTrackbackUrl($domain,$document_srl){
+            // the trackback module was removed from Rhymix (and XE before it) due to spam abuse
             $oTrackbackModel = &getModel('trackback');
+            if(!$oTrackbackModel) return '';
             $key = $oTrackbackModel->getTrackbackKey($document_srl);
 
             return getFullSiteUrl($domain,'','document_srl',$document_srl,'key',$key,'act','trackback');

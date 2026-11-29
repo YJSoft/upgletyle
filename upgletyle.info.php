@@ -5,7 +5,7 @@
      * @brief  upgletyle module Upgletyle info class
      **/
 
-    class UpgletyleInfo extends Object {
+    class UpgletyleInfo extends BaseObject {
 
         var $site_srl = null;
         var $domain = null;
@@ -16,7 +16,7 @@
         var $colorset = null;
         var $timezone = null;
 
-        function UpgletyleInfo($upgletyle_srl = 0) {
+        function __construct($upgletyle_srl = 0) {
             if(!$upgletyle_srl) return;
             $this->setUpgletyle($upgletyle_srl);
         }
@@ -27,6 +27,7 @@
         }
 
         function _loadFromDB() {
+            $args = new stdClass();
             $oUpgletyleModel = &getModel('upgletyle');
 
 			if(!$this->upgletyle_srl) return;
@@ -294,7 +295,9 @@
 
         function getTrackbackAllCount($flag=1){
             if(!$this->isExists()) return;
+            // the trackback module was removed from Rhymix (and XE before it) due to spam abuse
             $oTrackbackModel = &getModel('trackback');
+            if(!$oTrackbackModel) return 0;
             return $oTrackbackModel->getTrackbackAllCount($this->module_srl*$flag);
         }
 
@@ -347,6 +350,7 @@
         }
 
         function getApis() {
+            $args = new stdClass();
             $args->module_srl = $this->module_srl;
             $output = executeQueryArray('upgletyle.getApis', $args);
             return $output->data;

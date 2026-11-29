@@ -118,7 +118,7 @@
 			$buff = str_replace($find, $this->htaccess.$find, $htaccess);
 			FileHandler::writeFile(_XE_PATH_.'.htaccess', $buff);
 
-			return new Object(0, 'success_updated');
+			return new BaseObject(0, 'success_updated');
         }
 
         /**

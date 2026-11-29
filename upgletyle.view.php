@@ -38,6 +38,7 @@
          * @brief Upgletyle common init
          **/
         function initCommon($is_other_module = false){
+            $upgletyle_config = new stdClass();
 
             if(!$this->checkXECoreVersion('1.4.3')) return $this->stop(sprintf(Context::getLang('msg_requried_version'),'1.4.3'));
 
@@ -93,6 +94,7 @@
          * @brief Upgletyle init tool
          **/
         function initTool(&$oModule, $is_other_module = false){
+            $args = new stdClass();
             if (!$oModule) $oModule = $this;
 
             $this->initCommon($is_other_module);
@@ -143,6 +145,8 @@
          * @brief upgletyle init service
          **/
         function initService(&$oModule, $is_other_module = false, $isMobile = false){
+            $upgletyle = new stdClass();
+            $args = new stdClass();
             if (!$oModule) $oModule = $this;
 
             $oUpgletyleModel = &getModel('upgletyle');
@@ -220,6 +224,10 @@
          * @brief Tool dashboard
          **/
         function dispUpgletyleToolDashboard(){
+			$status = new stdClass();
+			$doc_args = new stdClass();
+			$com_args = new stdClass();
+			$args = new stdClass();
 
 			global $lang;
 
@@ -289,6 +297,7 @@
 
 
             unset($args);
+			$args = new stdClass();
             $args->module_srl = $this->module_srl;
             $args->page = 1;
             $args->list_count = 5;
@@ -312,6 +321,8 @@
          * @brie display textule tool post manage write
          **/
         function dispUpgletyleToolPostManageWrite(){
+            $args = new stdClass();
+            $option = new stdClass();
             // set filter
             Context::addJsFilter($this->module_path.'tpl/filter', 'save_post.xml');
 
@@ -423,10 +434,10 @@
             $oUpgletyleModel = &getModel('upgletyle');
 
             $document_srl = Context::get('document_srl');
-            if(!$document_srl) return new Object(-1,'msg_invalid_request');
+            if(!$document_srl) return new BaseObject(-1,'msg_invalid_request');
 
             $oDocument = $oDocumentModel->getDocument($document_srl,false,false);
-            if(!$oDocument->isExists()) return new Object(-1,'msg_invalid_request');
+            if(!$oDocument->isExists()) return new BaseObject(-1,'msg_invalid_request');
 
             $alias = $oDocumentModel->getAlias($document_srl);
             Context::set('alias',$alias);
@@ -468,6 +479,7 @@
          * @brief display upgletyle tool post manage list
          **/
         function dispUpgletyleToolPostManageList(){
+            $args = new stdClass();
 
             $args->page = Context::get('page');
             if(!$args->page) $args->page = 1;
@@ -528,6 +540,7 @@
          * @brief display upgletyle tool post manage deposit
          **/
         function dispUpgletyleToolPostManageDeposit(){
+            $args = new stdClass();
             $oMaterialModel = &getModel('material');
 
             $page = Context::get('page');
@@ -566,6 +579,7 @@
          * @brief display upgletyle tool post manage tag
          **/
         function dispUpgletyleToolPostManageTag(){
+            $args = new stdClass();
             $args->module_srl = $this->module_srl;
             $args->list_count = 100000;
             $args->sort_index = Context::get('sort_index');
@@ -581,6 +595,7 @@
             Context::set('tag_recent_list',$output->data);
 
             unset($args);
+            $args = new stdClass();
             $args->tag = Context::get('selected_tag');
             if($args->tag){
                 $args->module_srl = $this->module_srl;
@@ -593,6 +608,7 @@
          * @brief display upgletyle tool communication comment
          **/
         function dispUpgletyleToolCommunicationComment(){
+            $args = new stdClass();
             Context::addJsFilter($this->module_path.'tpl/filter', 'insert_denylist.xml');
 
             $args->page = Context::get('page'); 
@@ -622,7 +638,7 @@
             $parent_srl = Context::get('comment_srl');
             $document_srl = Context::get('document_srl');
 
-            if(!$parent_srl) return new Object(-1, 'msg_invalid_request');
+            if(!$parent_srl) return new BaseObject(-1, 'msg_invalid_request');
 
             $oCommentModel = &getModel('comment');
             $oSourceComment = $oCommentModel->getComment($parent_srl);
@@ -648,6 +664,7 @@
          * @brief display upgletyle tool communication guestbook
          **/
         function dispUpgletyleToolCommunicationGuestbook(){
+            $args = new stdClass();
             $page = Context::get('page');
             if(!$page) $page = 1;
             Context::set('page',$page);
@@ -668,6 +685,7 @@
          * @brief tool Guestbook Reply
          **/
         function dispUpgletyleToolCommunicationGuestbookReply(){
+            $option = new stdClass();
             $upgletyle_guestbook_srl = Context::get('upgletyle_guestbook_srl');
             $page = Context::get('page');
             if(!$page) $page = 1;
@@ -699,12 +717,20 @@
          * @brief display upgletyle tool communication trackback
          **/
         function dispUpgletyleToolCommunicationTrackback(){
+            $args = new stdClass();
             $args->module_srl = $this->module_srl;
             $args->search_target = Context::get('search_target');
             $args->search_keyword = Context::get('search_keyword');
 
+            // the trackback module was removed from Rhymix (and XE before it) due to spam abuse
             $oTrackbackAdminModel = &getAdminModel('trackback');
-            $output = $oTrackbackAdminModel->getTotalTrackbackList($args);
+            if($oTrackbackAdminModel) {
+                $output = $oTrackbackAdminModel->getTotalTrackbackList($args);
+            } else {
+                $output = new stdClass();
+                $output->data = array();
+                $output->page_navigation = null;
+            }
 
             $document_srl = array();
             if(count($output->data)>0){
@@ -736,6 +762,9 @@
          * @brief display upgletyle tool statistics visitor
          **/
         function dispUpgletyleToolStatisticsVisitor() {
+            $xml = new stdClass();
+            $total = new stdClass();
+            $output = new stdClass();
             global $lang;
 
             $selected_date = Context::get('selected_date');
@@ -900,6 +929,8 @@
          * @brief display upgletyle tool statistics visit route
          **/
         function dispUpgletyleToolStatisticsVisitRoute() {
+            $args = new stdClass();
+            $h_args = new stdClass();
             global $lang;
             $oDocumentModel = &getModel('document');
 
@@ -1008,6 +1039,7 @@
          * @brief display upgletyle tool statistics popular
          **/
         function dispUpgletyleToolStatisticsPopular(){
+            $args = new stdClass();
             $selected_date = Context::get('selected_date');
             if(!$selected_date){
                 $selected_date = date('Ymd');
@@ -1063,6 +1095,7 @@
 		}
 
 		function dispUpgletyleToolPluginWidgetConfig() {
+            $widget_list = new stdClass();
 
             $oUpgletyleModel = &getModel('upgletyle');
 
@@ -1110,6 +1143,7 @@
 
 
         function dispUpgletyleToolLayoutConfigSkin() {
+            $obj = new stdClass();
             $oModuleModel = &getModel('module');
 
             $skins = $oModuleModel->getSkins($this->module_path);
@@ -1121,10 +1155,11 @@
                     if(!file_exists($small_screenshot)) $small_screenshot = $this->module_path.'tpl/img/@small.jpg';
 
                     unset($obj);
+            $obj = new stdClass();
                     $obj->title = $info->title;
                     $obj->description = $info->description;
                     $_arr_author = array();
-                    for($i=0,$c=count($info->author);$i<$c;$i++) {
+                    for($i=0,$c=count($info->author ?: array());$i<$c;$i++) {
                         $name =  $info->author[$i]->name;
                         $homepage = $info->author[$i]->homepage;
                         if($homepage) $_arr_author[] = '<a href="'.$homepage.'">'.$name.'</a>';
@@ -1142,6 +1177,7 @@
         }
 
         function dispUpgletyleToolLayoutConfigMobileSkin() {
+            $obj = new stdClass();
             $oModuleModel = &getModel('module');
 
             $skins = $oModuleModel->getSkins($this->module_path, 'm.skins');
@@ -1153,10 +1189,11 @@
                     if(!file_exists($small_screenshot)) $small_screenshot = $this->module_path.'tpl/img/@small.jpg';
 
                     unset($obj);
+            $obj = new stdClass();
                     $obj->title = $info->title;
                     $obj->description = $info->description;
                     $_arr_author = array();
-                    for($i=0,$c=count($info->author);$i<$c;$i++) {
+                    for($i=0,$c=count($info->author ?: array());$i<$c;$i++) {
                         $name =  $info->author[$i]->name;
                         $homepage = $info->author[$i]->homepage;
                         if($homepage) $_arr_author[] = '<a href="'.$homepage.'">'.$name.'</a>';
@@ -1211,6 +1248,7 @@
         }
 
         function dispUpgletyleToolConfigProfile(){
+            $option = new stdClass();
             $oMemberModel = &getModel('member');
             $member_config = $oMemberModel->getMemberConfig();
             Context::set('profile_image_width', $member_config->profile_image_max_width);
@@ -1237,6 +1275,7 @@
         }
 
         function dispUpgletyleToolConfigPostwrite(){
+            $option = new stdClass();
             Context::addJsFilter($this->module_path.'tpl/filter', 'insert_config_postwrite.xml');
 
             $oEditorModel = &getModel('editor');
@@ -1285,6 +1324,7 @@
         }
 
         function dispUpgletyleToolConfigBlogApi() {
+            $args = new stdClass();
             $oUpgletyleModel = &getModel('upgletyle');
             $output = $oUpgletyleModel->getBlogApiService();
             Context::set('api_services',$output->data);
@@ -1302,6 +1342,7 @@
         }
 
         function dispUpgletyleToolPostManageBasket(){
+            $args = new stdClass();
             $oDocumentModel = &getModel('document');
             $oDocumentAdminModel = &getAdminModel('document');
 
@@ -1334,6 +1375,7 @@
         }
 
         function dispUpgletyleToolConfigData() {
+			$args = new stdClass();
 			$logged_info = Context::get('logged_info');
 			if($logged_info && $logged_info->is_admin=='Y'){
 				Context::addJsFilter($this->module_path.'tpl/filter', 'export_upgletyle.xml');
@@ -1355,6 +1397,7 @@
          **/
 		function dispUpgletyle()
         {
+		    $args = new stdClass();
 
         	//$this->module_info->skin
         	$oModuleModel = &getModel('module');
@@ -1504,6 +1547,9 @@
         }
         
         function dispMultiPostUpgletyle(){
+            $query_arguments = new stdClass();
+            $args = new stdClass();
+            $arguments = new stdClass();
         	// $document_srl is obtained only at Comment Reply and Comment Modify.
             $document_srl = Context::get('document_srl');
             $oDocumentModel = &getModel('document');
@@ -1798,6 +1844,7 @@
 	    
         private function getDocumentItems($query, $args)
         {
+            $attribute = new stdClass();
             $documents = executeQuery($query, $args);
 
             if ($documents->data)
@@ -1833,12 +1880,12 @@
 
             if (!$oDocument->isExists())
             {
-                return new Object(-1, 'msg_invalid_request');
+                return new BaseObject(-1, 'msg_invalid_request');
             }
 
             if (!$oDocument->allowComment())
             {
-                return new Object(-1, 'comments_disabled');
+                return new BaseObject(-1, 'comments_disabled');
             }
 
             Context::set('oDocument', $oDocument);
@@ -1867,7 +1914,7 @@
             // allow only logged in users to comment.
             if (!Context::get('is_logged'))
             {
-                return new Object(-1, 'login_to_modify_comment');
+                return new BaseObject(-1, 'login_to_modify_comment');
             }
 
             $comment_srl = Context::get('comment_srl');
@@ -1875,7 +1922,7 @@
             // ì§€ì •ë�œ ëŒ“ê¸€ì�´ ì—†ë‹¤ë©´ ì˜¤ë¥˜
             if (!$comment_srl)
             {
-                return new Object(-1, 'msg_invalid_request');
+                return new BaseObject(-1, 'msg_invalid_request');
             }
 
             // í•´ë‹¹ ëŒ“ê¸€ë¥¼ ì°¾ì•„ë³¸ë‹¤
@@ -1902,7 +1949,7 @@
 
             if (!$oComment->isGranted())
             {
-                return new Object(-1, 'no_rights_to_modify_comment');
+                return new BaseObject(-1, 'no_rights_to_modify_comment');
             }
 
             Context::set("module_info", $module_info);
@@ -1932,7 +1979,7 @@
             // ì§€ì •ë�œ ì›� ëŒ“ê¸€ì�´ ì—†ë‹¤ë©´ ì˜¤ë¥˜
             if (!$parent_srl)
             {
-                return new Object(-1, 'msg_invalid_request');
+                return new BaseObject(-1, 'msg_invalid_request');
             }
 
             // í•´ë‹¹ ëŒ“ê¸€ë¥¼ ì°¾ì•„ë³¸ë‹¤
@@ -1942,7 +1989,7 @@
             // ëŒ“ê¸€ì�´ ì—†ë‹¤ë©´ ì˜¤ë¥˜
             if (!$oSourceComment->isExists())
             {
-                return new Object(-1, 'msg_invalid_request');
+                return new BaseObject(-1, 'msg_invalid_request');
             }
 
             $oDocumentModel = &getModel("document");
@@ -1950,12 +1997,12 @@
 
             if (!$oDocument->isExists())
             {
-                return new Object(-1, 'msg_invalid_request');
+                return new BaseObject(-1, 'msg_invalid_request');
             }
 
             if (!$oDocument->allowComment())
             {
-                return new Object(-1, 'comments_disabled');
+                return new BaseObject(-1, 'comments_disabled');
             }
 
             // ëŒ€ìƒ� ëŒ“ê¸€ì�„ ìƒ�ì„±
@@ -1990,7 +2037,7 @@
             $parent_srl = Context::get('comment_srl');
             $document_srl = Context::get('document_srl');
 
-            if(!$parent_srl) return new Object(-1, 'msg_invalid_request');
+            if(!$parent_srl) return new BaseObject(-1, 'msg_invalid_request');
 
             $oCommentModel = &getModel('comment');
             $oSourceComment = $oCommentModel->getComment($parent_srl);
@@ -2016,7 +2063,7 @@
             $document_srl = Context::get('document_srl');
             $comment_srl = Context::get('comment_srl');
 
-            if(!$comment_srl) return new Object(-1, 'msg_invalid_request');
+            if(!$comment_srl) return new BaseObject(-1, 'msg_invalid_request');
 
             $oCommentModel = &getModel('comment');
             $oComment = $oCommentModel->getComment($comment_srl, $this->grant->manager);
@@ -2035,6 +2082,8 @@
          * @brief Upgletyle guestbook
          **/
         function dispUpgletyleGuestbook(){
+            $args = new stdClass();
+            $option = new stdClass();
             $reply = Context::get('replay');
             $modify = Context::get('modify');
             $page = Context::get('page');
@@ -2091,6 +2140,7 @@
          * @brief Upgletyle tag
          **/
         function dispUpgletyleTag() {
+            $obj = new stdClass();
             $oTagModel = &getModel('tag');
             $oModuleModel =&getModel('module');
 
@@ -2211,6 +2261,7 @@
         }
 
         function dispUpgletyleToolExtraMenuList(){
+            $args = new stdClass();
             $oUpgletyleModel = &getModel('upgletyle');
             $config = $oUpgletyleModel->getModulePartConfig($this->module_srl);
             Context::set('config',$config);
@@ -2223,11 +2274,12 @@
         }
         
         function dispUpgletyleToolExtraMenuModuleInsert(){
+            $args = new stdClass();
             $menu_mid = Context::get('menu_mid');
 			if($menu_mid){
 				$oModuleModel = &getModel('module');
 				$module_info = $oModuleModel->getModuleInfoByMid($menu_mid,$this->site_srl);
-				if(!$module_info) return new Object(-1,'msg_invalid_request');
+				if(!$module_info) return new BaseObject(-1,'msg_invalid_request');
 
 				$args->module_srl = $module_info->module_srl;
 				$output = executeQuery('upgletyle.getExtraMenu',$args);
@@ -2261,12 +2313,14 @@
         }
         
         function dispUpgletyleToolExtraMenuInsert(){
+            $args = new stdClass();
+            $option = new stdClass();
             // set filter
             $menu_mid = Context::get('menu_mid');
             if($menu_mid){
                 $oModuleModel = &getModel('module');
                 $module_info = $oModuleModel->getModuleInfoByMid($menu_mid,$this->site_srl);
-                if(!$module_info) return new Object(-1,'msg_invalid_request');
+                if(!$module_info) return new BaseObject(-1,'msg_invalid_request');
                 
                 $oWidgetController = &getController('widget');
                 $buff = trim($module_info->content);

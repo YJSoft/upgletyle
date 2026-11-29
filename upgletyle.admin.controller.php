@@ -20,7 +20,7 @@
             $oModuleModel = &getModel('module');
 
             $user_id = Context::get('user_id');
-			if(!$user_id) return new Object(-1,'msg_invalid_request');
+			if(!$user_id) return new BaseObject(-1,'msg_invalid_request');
 
             $access_type = Context::get('access_type');
             $domain = preg_replace('/^(http|https):\/\//i','', trim(Context::get('domain')));
@@ -28,7 +28,7 @@
 
 			if($access_type == 'local') $domain = 0;
 			elseif($access_type == 'vid') $domain = $vid;
-			if($access_type != 'local' && !$domain) return new Object(-1,'msg_invalid_request');
+			if($access_type != 'local' && !$domain) return new BaseObject(-1,'msg_invalid_request');
 
 
             $tmp_user_id_list = explode(',',$user_id);
@@ -38,7 +38,7 @@
                 if($v) $user_id_list[] = $v;
             }
 
-            if(count($user_id_list)==0) return new Object(-1,'msg_invalid_request');
+            if(count($user_id_list)==0) return new BaseObject(-1,'msg_invalid_request');
 
 
             $output = $this->insertUpgletyle($domain, $user_id_list);
@@ -49,6 +49,11 @@
         }
 
         function insertUpgletyle($domain, $user_id_list, $settings = null) {
+            $upgletyle = new stdClass();
+            $site = new stdClass();
+            $args = new stdClass();
+            $obj = new stdClass();
+            $doc = new stdClass();
             if(!is_array($user_id_list)) $user_id_list = array($user_id_list);
 
             $oAddonAdminController = &getAdminController('addon');
@@ -70,7 +75,7 @@
             else {
             	$member_srl = $oMemberModel->getMemberSrlByEmailAddress($user_id_list[0]);
             }
-            if(!$member_srl) return new Object(-1,'msg_not_user');
+            if(!$member_srl) return new BaseObject(-1,'msg_not_user');
             $member_info = $oMemberModel->getMemberInfoByMemberSrl($member_srl);
 
 			$site_srl = 0;
@@ -196,25 +201,28 @@
             $doc->homepage = $member_info->homepage;
             $output = $oDocumentController->insertDocument($doc, true);
 
-            $output = new Object();
+            $output = new BaseObject();
             $output->add('module_srl',$module_srl);
             return $output;
         }
 
         function procUpgletyleAdminUpdate(){
+            $args = new stdClass();
+            $_args = new stdClass();
+            $menuArgs = new stdClass();
 
 			//get Module's model and controller
 			$oModuleModel = getModel('module');
             $oModuleController = getController('module');
 
 			$vars = Context::gets('site_srl','user_id','domain','access_type','vid','module_srl','member_srl');
-			if(!$vars->module_srl) return new Object(-1,'msg_invalid_request');
+			if(!$vars->module_srl) return new BaseObject(-1,'msg_invalid_request');
 
             if($vars->access_type == 'domain') 
 				$args->domain = strtolower($vars->domain);
 			else $args->domain = $vars->vid;
             if(!$args->domain && $vars->access_type != 'local') 
-				return new Object(-1,'msg_invalid_request');
+				return new BaseObject(-1,'msg_invalid_request');
 
 			$module_info = $oModuleModel->getModuleInfoByModuleSrl($vars->module_srl);
 
@@ -227,7 +235,7 @@
 				unset($_args);
 
 				if($local_module_list) 
-					return new Object(-1,'msg_already_registed_domain');
+					return new BaseObject(-1,'msg_already_registed_domain');
 				
 				$_args->site_srl = $vars->site_srl;
 				$module_list = $oModuleModel->getModuleSrlList($_args);
@@ -297,7 +305,7 @@
 					if(!$output->toBool()) return $output;
 					if($output->data->count > 0)
 					{
-						return new Object(-1, 'msg_cannot_delete_for_child');
+						return new BaseObject(-1, 'msg_cannot_delete_for_child');
 					}
 					$output = executeQuery('menu.deleteMenuItem', $_args);
 					$oMenuAdminController->makeXmlFile($_args->menu_srl);
@@ -337,13 +345,13 @@
                         $admin_list[] = $v;
                         $admin_member_srl[] = $member_srl;
                     }else{
-                        return new Object(-1,'msg_not_user');
+                        return new BaseObject(-1,'msg_not_user');
                     }
                 }
             }
 
             $site_info = $oModuleModel->getSiteInfo($vars->site_srl);
-            if(!$site_info) return new Object(-1,'msg_invalid_request');
+            if(!$site_info) return new BaseObject(-1,'msg_invalid_request');
 
             $output = $oModuleController->insertSiteAdmin($vars->site_srl, $admin_list);
             if(!$output->toBool()) return $output;
@@ -352,7 +360,7 @@
             foreach($admin_list as $k => $v){
                 $output = $oModuleController->insertAdminId($vars->module_srl, $v);
                 // TODO : insertAdminId return value
-                if(!$output) return new Object(-1,'msg_not_user');
+                if(!$output) return new BaseObject(-1,'msg_not_user');
                 if(!$output->toBool()) return $output;
             }
 
@@ -362,22 +370,23 @@
 				if(!$output->toBool()) return $output;
 			}
 
-            unset($args);
+            $args = new stdClass();
             $args->module_srl = $vars->module_srl;
             $args->member_srl = $admin_member_srl[0];
             $output = executeQuery('upgletyle.updateUpgletyle', $args);
             if(!$output->toBool()) return $output;
 
-            $output = new Object(1,'success_updated');
+            $output = new BaseObject(1,'success_updated');
             $output->add('module_srl',$vars->module_srl);
             return $output;
         }
 
         function procUpgletyleAdminSwitch() {
+            $args = new stdClass();
             $site_srl = Context::get('site_srl');
             $skin = Context::get('skin');
 
-            if(!$site_srl) return new Object(-1,'msg_invalid_request');
+            if(!$site_srl) return new BaseObject(-1,'msg_invalid_request');
             $oModuleModel = &getModel('module');
             $site_info = $oModuleModel->getSiteInfo($site_srl);
             $module_srl = $site_info->index_module_srl;
@@ -392,6 +401,7 @@
 				else $upgletyle_data = $output->data;
 
 				unset($args);
+            $args = new stdClass();
 				$args->textyle_title = $upgletyle_data->upgletyle_title;
 				$args->textyle_content = $upgletyle_data->upgletyle_content;
 				$args->profile_content = $upgletyle_data->profile_content;
@@ -418,11 +428,13 @@
 				if(!$output->toBool()) return $output;
 
 				unset($args);
+            $args = new stdClass();
 				$args->module_srl = $module_srl;
 				$output = executeQuery('upgletyle.deleteUpgletyle', $args);
 				if(!$output->toBool()) return $output;
 
 				unset($args);
+            $args = new stdClass();
 				$args->mid = 'textyle';
 				$args->module = 'textyle';
 			}
@@ -435,6 +447,7 @@
 				else $textyle_data = $output->data;
 
 				unset($args);
+            $args = new stdClass();
 				$args->upgletyle_title = $textyle_data->textyle_title;
 				$args->upgletyle_content = $textyle_data->textyle_content;
 				$args->profile_content = $textyle_data->profile_content;
@@ -461,11 +474,13 @@
 				if(!$output->toBool()) return $output;
 
 				unset($args);
+            $args = new stdClass();
 				$args->module_srl = $module_srl;
 				$output = executeQuery('textyle.deleteTextyle', $args);
 				if(!$output->toBool()) return $output;
 
 				unset($args);
+            $args = new stdClass();
 				$args->mid = 'upgletyle';
 				$args->module = 'upgletyle';
 			}
@@ -496,10 +511,10 @@
 
             $site_srl = Context::get('site_srl');
             $module_srl = Context::get('module_srl');
-            if(!$module_srl) return new Object(-1,'msg_invalid_request');
+            if(!$module_srl) return new BaseObject(-1,'msg_invalid_request');
 
             $oUpgletyle = new UpgletyleInfo($module_srl);
-            if($oUpgletyle->module_srl != $module_srl) return new Object(-1,'msg_invalid_request');
+            if($oUpgletyle->module_srl != $module_srl) return new BaseObject(-1,'msg_invalid_request');
             
 			$oModuleController = &getController('module');
             $output = $oModuleController->deleteModule($module_srl);
@@ -583,18 +598,23 @@
         }
 
         function procUpgletyleAdminDeleteBlogApiServices(){
+            $args = new stdClass();
             $args->textyle_blogapi_services_srl = Context::get('textyle_blogapi_services_srl');
             $output = executeQuery('upgletyle.deleteBlogApiService',$args);
             return $output;
         }
 
         function initUpgletyle($site_srl){
+            $args = new stdClass();
+            $obj = new stdClass();
+            $doc = new stdClass();
             $oCounterController = &getController('counter');
             $oDocumentController = &getController('document');
             $oCommentController = &getController('comment');
             $oTagController = &getController('tag');
             $oAddonController = &getController('addon');
             $oEditorController = &getController('editor');
+            // the trackback module was removed from Rhymix (and XE before it) due to spam abuse
             $oTrackbackController = &getController('trackback');
             $oModuleModel = &getModel('module');
             $oUpgletyleModel = &getModel('upgletyle');
@@ -605,7 +625,7 @@
             $args->site_srl = $site_srl;
 
             $oUpgletyle = new UpgletyleInfo($module_srl);
-            if($oUpgletyle->module_srl != $module_srl) return new Object(-1,'msg_invalid_request');
+            if($oUpgletyle->module_srl != $module_srl) return new BaseObject(-1,'msg_invalid_request');
 
             $oCounterController->deleteSiteCounterLogs($args->site_srl);
             $oAddonController->removeAddonConfig($args->site_srl);
@@ -628,7 +648,7 @@
             $output = $oDocumentController->triggerDeleteModuleDocuments($args);
             $output = $oCommentController->triggerDeleteModuleComments($args);
             $output = $oTagController->triggerDeleteModuleTags($args);
-            $output = $oTrackbackController->triggerDeleteModuleTrackbacks($args);
+            if($oTrackbackController) $output = $oTrackbackController->triggerDeleteModuleTrackbacks($args);
             $args->module_srl = $args->module_srl *-1;
 
             $output = $oDocumentController->triggerDeleteModuleDocuments($args);
@@ -663,10 +683,11 @@
             $doc->homepage = $member_info->homepage;
             $output = $oDocumentController->insertDocument($doc, true);
 
-            return new Object(1,'success_upgletyle_init');
+            return new BaseObject(1,'success_upgletyle_init');
         }
 
 		function exportUpgletyle($site_srl,$export_type='ttxml'){
+            $args = new stdClass();
             require_once($this->module_path.'libs/exportUpgletyle.php');
 			//$this->deleteExport($site_srl);
 
@@ -690,9 +711,10 @@
 		}
 
 		function procUpgletyleAdminExport(){
+		    $args = new stdClass();
 			$site_srl = Context::get('site_srl');
 			if(!$site_srl) $site_srl = $this->module_info->site_srl;
-			if(!$site_srl) return new Object(-1,'msg_invalid_request');
+			if(!$site_srl) return new BaseObject(-1,'msg_invalid_request');
 			$export_type = Context::get('export_type');
 			if(!$export_type) $export_type = 'ttxml';
 			
@@ -711,12 +733,13 @@
 
 		function procUpgletyleAdminDeleteExportUpgletyle(){
 			$site_srl = Context::get('site_srl');
-			if(!$site_srl) return new Object(-1,'msg_invalid_request');
+			if(!$site_srl) return new BaseObject(-1,'msg_invalid_request');
 
 			$this->deleteExport($site_srl);
 		}
 
 		function deleteExport($site_srl){
+			$args = new stdClass();
 			$args->site_srl = $site_srl;
 			$output = executeQuery('upgletyle.getExport',$args);
 

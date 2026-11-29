@@ -45,6 +45,7 @@
 		}
 
 		function dispUpgletyle(){
+            $args = new stdClass();
             $oUpgletyleModel = &getModel('upgletyle');
             $oUpgletyleController = &getController('upgletyle');
             $oDocumentModel = &getModel('document');
@@ -165,6 +166,7 @@
 		}
 
         function dispUpgletyleGuestbook() {
+            $args = new stdClass();
             $page = Context::get('page');
             $page = $page ? $page : 1;
             Context::set('page',$page);
@@ -193,9 +195,9 @@
 		function getUpgletyleCommentPage() {
 			$document_srl = Context::get('document_srl');
 			$oDocumentModel =& getModel('document');
-			if(!$document_srl) return new Object(-1, "msg_invalid_request");
+			if(!$document_srl) return new BaseObject(-1, "msg_invalid_request");
 			$oDocument = $oDocumentModel->getDocument($document_srl);
-			if(!$oDocument->isExists()) return new Object(-1, "msg_invalid_request");
+			if(!$oDocument->isExists()) return new BaseObject(-1, "msg_invalid_request");
 			Context::set('oDocument', $oDocument);
 			$oTemplate = new TemplateHandler;
 			$html = $oTemplate->compile($this->getTemplatePath(), "comment.html");
@@ -223,6 +225,7 @@
 		}
 
 		function dispUpgletyleMenu(){
+			$args = new stdClass();
 			$menu = array();
             $menu['Home'] = getFullSiteUrl($this->upgletyle->domain);
 			$menu['Profile'] = getSiteUrl($this->upgletyle->domain,'','mid',$this->module_info->mid,'act','dispUpgletyleProfile');
@@ -245,7 +248,7 @@
 
 		function procUpgletylePostWrite(){
 			$logged_info = Context::get('logged_info');
-			if(!$logged_info->is_site_admin) return new Object(-1,'msg_invalid_request');
+			if(!$logged_info->is_site_admin) return new BaseObject(-1,'msg_invalid_request');
 
 			$args = Context::getRequestVars();
 			$args->content = $args->content_text;

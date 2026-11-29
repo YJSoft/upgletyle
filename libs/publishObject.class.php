@@ -11,7 +11,8 @@
         var $publish_twitter = false; // true/false
         var $published_twitter = false; // true/false
 
-        function publishObject($module_srl, $document_srl = 0) {
+        function __construct($module_srl, $document_srl = 0) {
+            $args = new stdClass();
 
             $this->module_srl = $module_srl;
             $this->document_srl = $document_srl;
@@ -40,9 +41,9 @@
 
             $msg_lang = Context::getLang('msg_blogapi_registration');
 
-            if(!$user_id) return new Object(-1,$msg_lang[3]);
-            if(!$password ) return new Object(-1,$msg_lang[4]);
-            if(!$url) return new Object(-1,$msg_lang[2]);
+            if(!$user_id) return new BaseObject(-1,$msg_lang[3]);
+            if(!$password ) return new BaseObject(-1,$msg_lang[4]);
+            if(!$url) return new BaseObject(-1,$msg_lang[2]);
 
             switch($type) {
                 case 'blogger' :
@@ -69,6 +70,7 @@
         }
 
         function getApis() {
+            $args = new stdClass();
             if(!$this->oDocument->isExists()) return array();
 
             $args->module_srl = $this->module_srl;
@@ -121,6 +123,8 @@
         }
 
         function save() {
+            $logs = new stdClass();
+            $args = new stdClass();
             $logs->trackbacks = array_merge($this->trackbacks_org, $this->trackbacks);
             $logs->blogapis = $this->blogapis;
             $logs->publish_twitter = $this->publish_twitter;
@@ -136,6 +140,7 @@
         function publish() {
             $oUpgletyleModel = &getModel('upgletyle');
             $oUpgletyleController = &getController('upgletyle');
+            // the trackback module was removed from Rhymix (and XE before it) due to spam abuse
             $oTrackbackController = &getController('trackback');
 
             if(!$this->oDocument->isExists()) return;
@@ -148,7 +153,7 @@
 				return $triggerOutput;
 			}
 
-            if(count($this->trackbacks)) {
+            if($oTrackbackController && count($this->trackbacks)) {
                 foreach($this->trackbacks as $trackback_url => $val) {
                     $output = $oTrackbackController->sendTrackback($this->oDocument, $trackback_url, $val->charset);
 					if($output->toBool()) {
@@ -190,6 +195,7 @@
 
 
         function sendBlogApi($api, $category) {
+            $args = new stdClass();
             if(!$this->oDocument->isExists()) return;
             switch($api->blogapi_type) {
                 case 'blogger' :

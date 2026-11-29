@@ -23,12 +23,22 @@
                 Context::set('current_module_info',$this->module_info);
             }
 
+            if(!$site_srl && $this->module_srl) $this->module_info = $oModuleModel->getModuleInfoByModuleSrl($this->module_srl);
             $this->custom_menu = $oUpgletyleModel->getUpgletyleCustomMenu();
             $this->upgletyle = $oUpgletyleModel->getUpgletyle($this->module_srl);
             $this->site_srl = $this->upgletyle->site_srl;
             Context::set('upgletyle',$this->upgletyle);
 
-            if(strpos((string)$this->act,'procUpgletyle') === 0 && $this->module_srl) {
+            if(strpos((string)$this->act,'procUpgletyle') === 0) {
+                if(!$this->module_srl || !$this->module_info || $this->module_info->module !== 'upgletyle' || $this->module_info->site_srl != $site_srl)
+                    return $this->stop('msg_invalid_request');
+                $public = array('procUpgletyleLogin','procUpgletyleInsertComment','procUpgletyleDeleteComment','procUpgletyleCommentVerificationPassword',
+                    'procUpgletyleGuestbookWrite','procUpgletyleGuestbookVerificationPassword','procUpgletyleGuestbookItemDelete');
+                if(!in_array($this->act,$public,true) && (!$this->grant->manager || !Security::checkManagementRequest()))
+                    return $this->stop('msg_not_permitted');
+                $requestedSite = Context::get('site_srl');
+                if($requestedSite !== null && $requestedSite !== '' && (!VirtualSite::validNumber($requestedSite) || $requestedSite != $site_srl))
+                    return $this->stop('msg_invalid_request');
                 $target = Context::get('module_srl');
                 if($target && $target != $this->module_srl) return $this->stop('msg_invalid_request');
                 $documents = Context::get('document_srl');
@@ -39,6 +49,27 @@
                     $document = getModel('document')->getDocument($id);
                     if($document->isExists() && abs($document->get('module_srl')) != $this->module_srl)
                         return $this->stop('msg_invalid_request');
+                }
+                $comments = Context::get('comment_srl');
+                if($comments) foreach($this->requestedIds($comments) as $id) {
+                    $comment = VirtualSite::validNumber($id) ? getModel('comment')->getComment($id) : null;
+                    if(!$comment || ($comment->isExists() && $comment->get('module_srl') != $this->module_srl)) return $this->stop('msg_invalid_request');
+                }
+                $guests = Context::get('upgletyle_guestbook_srl');
+                if($guests) foreach($this->requestedIds($guests) as $id) {
+                    if(!VirtualSite::validNumber($id) || !$this->guestbookEntry($id)) return $this->stop('msg_invalid_request');
+                }
+                $category = Context::get('category_srl');
+                if($category) {
+                    $row = VirtualSite::validNumber($category) ? getModel('document')->getCategory($category) : null;
+                    if(!$row || $row->module_srl != $this->module_srl) return $this->stop('msg_invalid_request');
+                }
+                $trash = Context::get('trash_srl');
+                if($trash) foreach($this->requestedIds($trash) as $id) {
+                    $r = VirtualSite::validNumber($id) ? getModel('trash')->getTrash($id) : null;
+                    if(!$r || !$r->toBool() || !$r->data || $r->data->getOriginModule() !== 'document') return $this->stop('msg_invalid_request');
+                    $document = unserialize($r->data->getSerializedObject());
+                    if(empty($document->module_srl) || abs($document->module_srl) != $this->module_srl) return $this->stop('msg_invalid_request');
                 }
             }
 
@@ -63,6 +94,23 @@
             }
         }
 
+
+        private function requestedIds($input) {
+            return is_array($input) ? $input : explode(',',str_replace('|@|',',',(string)$input));
+        }
+
+        private function guestbookEntry($id) {
+            if(!$id) return false;
+            $r = executeQuery('upgletyle.getUpgletyleGuestbook',(object)array('upgletyle_guestbook_srl'=>$id));
+            return $r->toBool() && $r->data && $r->data->module_srl == $this->module_srl ? $r->data : false;
+        }
+
+        private function canEditGuestbook($id) {
+            $entry = $this->guestbookEntry($id);
+            $user = Context::get('logged_info');
+            return $entry && ($this->grant->manager || (!empty($user->member_srl) && $entry->member_srl == $user->member_srl)
+                || !empty($_SESSION['own_textyle_guestbook'][$id]));
+        }
 
 		function widgetCall($plugin, $type, $called_method, &$obj) {
 
@@ -401,22 +449,12 @@
 
 
         function procUpgletyleGuestbookVerificationPassword() {
-            $oUpgletyleModel = &getModel('upgletyle');
+            $id = Context::get('upgletyle_guestbook_srl');
             $password = Context::get('password');
-            $upgletyle_guestbook_srl = Context::get('upgletyle_guestbook_srl');
-
-            if(!$password || !$upgletyle_guestbook_srl) return new BaseObject(-1, 'msg_invalid_request');
-
-            $output = $oUpgletyleModel->getUpgletyleGuestbook($upgletyle_guestbook_srl);
-            if($output->data){
-                if($output->data[0]->password == md5($password)){
-                    $this->addGuestbookGrant($upgletyle_guestbook_srl);
-                }else{
-                    return new BaseObject(-1, 'msg_invalid_password');
-                }
-            }else{
-                return new BaseObject(-1, 'msg_invalid_request');
-            }
+            $entry = $this->guestbookEntry($id);
+            if(!$entry || $entry->member_srl || !is_string($password) || $password === '') return new BaseObject(-1,'msg_invalid_request');
+            if(!getModel('member')->isValidPassword($entry->password,$password)) return new BaseObject(-1,'msg_invalid_password');
+            $this->addGuestbookGrant($id);
         }
 
         function addGuestbookGrant($upgletyle_guestbook_srl){
@@ -433,7 +471,9 @@
 
             // set
             $obj->module_srl = $this->module_srl;
-            $obj->content = $val->content;
+            if(!$this->grant->write_comment || !$this->upgletyle->isEnableGuestbook() || ($val->upgletyle_guestbook_srl && !$this->canEditGuestbook($val->upgletyle_guestbook_srl))
+                || ($val->parent_srl && !$this->guestbookEntry($val->parent_srl))) return new BaseObject(-1,'msg_not_permitted');
+            $obj->content = removeHackTag($val->content);
             $obj->is_secret = $val->is_secret == 'Y' ?1:-1;
 
             // update
@@ -441,8 +481,8 @@
 			{
 				if($val->nick_name) $obj->user_name = $obj->nick_name = $val->nick_name;
 				if($val->email_address) $obj->email_address = $val->email_address;
-                if($obj->homepage) $obj->homepage = $obj->homepage;
-                if($val->password) $obj->password = md5($val->password);
+                if($val->homepage) $obj->homepage = $val->homepage;
+                if($val->password) $obj->password = getModel('member')->hashPassword($val->password,'bcrypt');
 
                 $obj->upgletyle_guestbook_srl = $val->upgletyle_guestbook_srl;
                 $output = executeQuery('upgletyle.updateUpgletyleGuestbook', $obj);
@@ -463,8 +503,9 @@
                 }else{
                     $obj->user_name = $obj->nick_name = $val->nick_name;
                     $obj->email_address = $val->email_address;
-                    $obj->homepage = $obj->homepage;
-                    $obj->password = md5($val->password);
+                    $obj->homepage = $val->homepage;
+                    if(!is_string($val->password) || $val->password === '') return new BaseObject(-1,'msg_invalid_request');
+                    $obj->password = getModel('member')->hashPassword($val->password,'bcrypt');
                 }
 
                 $obj->upgletyle_guestbook_srl = getNextSequence();
@@ -489,7 +530,8 @@
             $notified_srl = Context::get('notified_srl');
             $child_notified_srl = Context::get('child_notified_srl');
             if(!$notified_srl && !$child_notified_srl) return new BaseObject(-1,'msg_invalid_request');
-            $oNotifyAdminController = &getAdminController('tccommentnotify');
+            $oNotifyAdminController = getAdminController('tccommentnotify');
+            if(!$oNotifyAdminController || !VirtualSite::administrator(true)) return new BaseObject(-1,'msg_not_permitted');
             if($notified_srl)
             {
                 $parent_list = explode(',', $notified_srl);
@@ -517,7 +559,7 @@
             if(!$upgletyle_guestbook_srl) return new BaseObject(-1,'msg_invalid_request');
 
             $logged_info = Context::get('logged_info');
-            if(!($logged_info->is_site_admin || $_SESSION['own_textyle_guestbook'][$upgletyle_guestbook_srl])) return new BaseObject(-1,'msg_not_permitted');
+            if(!$this->canEditGuestbook($upgletyle_guestbook_srl)) return new BaseObject(-1,'msg_not_permitted');
             $output = $this->deleteGuestbookItem($upgletyle_guestbook_srl);
             return $output;
         }
@@ -758,6 +800,7 @@
 				$vars = $var;
 				$vars->module_srl = $this->module_srl;
                 $output = $this->updatePost($vars);
+                if(!$output->toBool()) return $output;
                 $document_srl = $oDocument->document_srl;
                 $alias = $oDocumentModel->getAlias($output->get('document_srl'));
 	            if($var->alias != $alias){
@@ -2221,8 +2264,11 @@
             $row = executeQuery('upgletyle.getBlogRegistration',$args);
             if(!$row->toBool() || !$row->data) return $row;
             $draft = (object)array('module_srl'=>-abs($args->module_srl));
-            $r = getController('document')->triggerDeleteModuleDocuments($draft);
-            if(!$r->toBool()) return $r;
+            foreach(array('document'=>'triggerDeleteModuleDocuments', 'comment'=>'triggerDeleteModuleComments',
+                'tag'=>'triggerDeleteModuleTags', 'file'=>'triggerDeleteModuleFiles') as $module=>$method) {
+                $r = getController($module)->$method($draft);
+                if(!$r->toBool()) return $r;
+            }
             if(!empty($obj->site_srl)) {
                 $site = VirtualSite::lookup($obj->site_srl);
                 if($site && $site->index_module_srl == $args->module_srl) foreach(array('deleteExtraMenus','deleteExport') as $query) {

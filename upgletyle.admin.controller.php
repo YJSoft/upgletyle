@@ -10,6 +10,9 @@
         /**
          * @brief Initialization
          **/
+        private $created_site = 0;
+        private $created_blog = 0;
+
         function init() {
         }
 
@@ -54,8 +57,22 @@
             if(!$guard->toBool()) return $guard;
             $db = DB::getInstance();
             $db->begin();
+            $this->created_site = 0;
+            $this->created_blog = 0;
             $r = $this->createBlog($domain, $user_id_list, $settings);
-            if(!$r->toBool()) { $db->rollback(); VirtualSite::clearCache(); return $r; }
+            if(!$r->toBool()) {
+                $db->rollback();
+                VirtualSite::clearCache();
+                if($this->created_blog && getModel('module')->getModuleInfoByModuleSrl($this->created_blog))
+                    getController('module')->onlyDeleteModule($this->created_blog);
+                if($this->created_site) {
+                    require_once _XE_PATH_.'modules/module/VirtualSiteManager.php';
+                    $partial = VirtualSiteManager::detail($this->created_site);
+                    if($partial && in_array($partial->owner,array('ordinary','upgletyle'),true))
+                        VirtualSiteManager::remove($partial->site_srl,$partial->owner,$partial->revision);
+                }
+                return $r;
+            }
             $db->commit();
             VirtualSite::clearCache();
             return $r;
@@ -93,6 +110,7 @@
 				$output = $oModuleController->insertSite($domain, 0);
 				if(!$output->toBool()) return $output;
 				$site_srl = $output->get('site_srl');
+            $this->created_site = $site_srl;
 			}
 
 			//insert a upgletyle module
@@ -108,6 +126,7 @@
 
 
 			$module_srl = $upgletyle->module_srl;
+            $this->created_blog = $module_srl;
 
 			if($site_srl) {
                 $site = (object)array('site_srl'=>$site_srl,'index_module_srl'=>$module_srl);
@@ -214,6 +233,14 @@
             $domain = $type === 'local' ? '' : VirtualSite::address(Context::get($type === 'vid' ? 'vid' : 'domain'),$type);
             $admins = array_values(array_filter(array_map('trim', explode(',',(string)Context::get('user_id'))),'strlen'));
             if(!$admins || !in_array($type,array('vid','domain','local'),true) || $domain === false) return new BaseObject(-1,'msg_invalid_request');
+            $members = getModel('member');
+            $identifier = $members->getMemberConfig()->identifier;
+            foreach($admins as $admin) {
+                $member = $identifier === 'email_address' ? $members->getMemberSrlByEmailAddress($admin) : $members->getMemberSrlByUserID($admin);
+                if(!$member) return new BaseObject(-1,'msg_not_user');
+            }
+            $guard = VirtualSite::lockNames();
+            if(!$guard->toBool()) return $guard;
             $db = DB::getInstance(); $db->begin();
             $r = executeQuery('module.lockSiteNames');
             if($r->toBool()) $r = $this->updateBlogSite($blog,$domain,$admins);
@@ -502,33 +529,28 @@
             $oCommentController = &getController('comment');
             $oTagController = &getController('tag');
             $oAddonController = &getController('addon');
-            $oEditorController = &getController('editor');
-            // the trackback module was removed from Rhymix (and XE before it) due to spam abuse
-            $oTrackbackController = &getController('trackback');
-            $oModuleModel = &getModel('module');
+            $oTrackbackController = getController('trackback');
             $oUpgletyleModel = &getModel('upgletyle');
             $oMemberModel = &getModel('member');
 
-            $site_info = $oModuleModel->getSiteInfo($site_srl);
+            if(!VirtualSite::validNumber($site_srl) || !$site_srl) return new BaseObject(-1,'msg_invalid_request');
+            require_once _XE_PATH_.'modules/module/VirtualSiteManager.php';
+            $site_info = VirtualSiteManager::detail($site_srl);
+            if(!$site_info || $site_info->owner !== 'upgletyle' || $site_info->state !== 'ready')
+                return new BaseObject(-1,'msg_invalid_request');
             $module_srl = $site_info->index_module_srl;
-            $args->site_srl = $site_srl;
-
             $oUpgletyle = new UpgletyleInfo($module_srl);
-            if($oUpgletyle->module_srl != $module_srl) return new BaseObject(-1,'msg_invalid_request');
-
-            $oCounterController->deleteSiteCounterLogs($args->site_srl);
-            $oAddonController->removeAddonConfig($args->site_srl);
+            $member_info = $oMemberModel->getMemberInfoByMemberSrl($oUpgletyle->getMemberSrl());
+            if(!$member_info) return new BaseObject(-1,'msg_not_user');
+            $oCounterController->deleteSiteCounterLogs($site_srl);
+            $oAddonController->removeAddonConfig($site_srl);
 
             $args->module_srl = $module_srl;
-            $output = executeQuery('upgletyle.deleteUpgletyleFavorites', $args);
-            $output = executeQuery('upgletyle.deleteUpgletyleTags', $args);
-            $output = executeQuery('upgletyle.deleteUpgletyleVoteLogs', $args);
-            $output = executeQuery('upgletyle.deleteUpgletyleMemos', $args);
-            $output = executeQuery('upgletyle.deleteUpgletyleReferer', $args);
-            $output = executeQuery('upgletyle.deleteUpgletyleApis', $args);
-            $output = executeQuery('upgletyle.deleteUpgletyleGuestbook', $args);
-            $output = executeQuery('upgletyle.deleteUpgletyleSupporters', $args);
-            $output = executeQuery('upgletyle.deletePublishLogs', $args);
+            foreach(array('deleteUpgletyleReferer','deleteRefererHostsByModule','deleteUpgletyleApis','deleteUpgletyleGuestbook',
+                'deleteUpgletyleSupporters','deletePublishLogs') as $query) {
+                $output = executeQuery('upgletyle.'.$query,$args);
+                if(!$output->toBool()) return $output;
+            }
 
             FileHandler::removeFile(sprintf("./files/cache/upgletyle/textyle_deny/%d.php",$module_srl));
             FileHandler::removeDir($oUpgletyleModel->getUpgletylePath($module_srl));
@@ -558,8 +580,6 @@
                 $file = sprintf('%ssample/ko.html',$this->module_path);
             }
 
-            $member_info = $oMemberModel->getMemberInfoByEmailAddress($oUpgletyle->getUserId());
-
             $doc->module_srl = $module_srl;
             $doc->title = Context::getLang('sample_title');
             $doc->tags = Context::getLang('sample_tags');
@@ -572,7 +592,7 @@
             $doc->homepage = $member_info->homepage;
             $output = $oDocumentController->insertDocument($doc, true);
 
-            return new BaseObject(1,'success_upgletyle_init');
+            return $output->toBool() ? new BaseObject(0,'success_upgletyle_init') : $output;
         }
 
 		function exportUpgletyle($site_srl,$export_type='ttxml'){

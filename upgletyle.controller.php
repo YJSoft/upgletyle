@@ -32,6 +32,10 @@
             if(strpos((string)$this->act,'procUpgletyle') === 0) {
                 if(!$this->module_srl || !$this->module_info || $this->module_info->module !== 'upgletyle' || $this->module_info->site_srl != $site_srl)
                     return $this->stop('msg_invalid_request');
+                $definition = $oModuleModel->getModuleActionXml('upgletyle');
+                if(isset($definition->permission->{$this->act}) && $definition->permission->{$this->act} === 'root'
+                    && !VirtualSite::administrator(true)) return $this->stop('msg_is_not_administrator');
+                if(strpos($this->act,'procUpgletyleToolExtraMenu') === 0 && !$this->site_srl) return $this->stop('msg_invalid_request');
                 $public = array('procUpgletyleLogin','procUpgletyleInsertComment','procUpgletyleDeleteComment','procUpgletyleCommentVerificationPassword',
                     'procUpgletyleGuestbookWrite','procUpgletyleGuestbookVerificationPassword','procUpgletyleGuestbookItemDelete');
                 if(!in_array($this->act,$public,true) && (!$this->grant->manager || !Security::checkManagementRequest()))
@@ -41,7 +45,7 @@
                     return $this->stop('msg_invalid_request');
                 $target = Context::get('module_srl');
                 if($target && $target != $this->module_srl) return $this->stop('msg_invalid_request');
-                $documents = Context::get('document_srl');
+                $documents = $this->act === 'procUpgletyleToolExtraMenuUpdate' ? array() : Context::get('document_srl');
                 if($documents === null || $documents === '') $documents = array();
                 if(is_string($documents)) $documents = explode(',',str_replace('|@|',',',$documents));
                 foreach((array)$documents as $id) {
@@ -1943,22 +1947,15 @@
         }
 
 		function procUpgletylePluginToggle() {
+            $plugin = Context::get('plugin');
+            if(!VirtualSite::administrator(true) || !$this->isInstalledUpgletylePlugin($plugin)) return new BaseObject(-1,'msg_not_permitted');
+            $config = getModel('module')->getModulePartConfig($plugin,$this->module_srl);
+            if(!$config) $config = new stdClass();
+            $config->activated = empty($config->activated);
+            return getController('module')->insertModulePartConfig($plugin,$this->module_srl,$config);
+        }
 
-			$plugin = Context::get('plugin');
-			$module_srl = Context::get('module_srl');
-
-			$oModuleModel = getModel('module');
-			$part_config = $oModuleModel->getModulePartConfig($plugin, $module_srl);
-
-			if(!$part_config->activated) $part_config->activated = true;
-			else $part_config->activated = false;
-
-			$oModuleController = getController('module');
-			$oModuleController->insertModulePartConfig($plugin, $module_srl, $part_config);
-		}
-
-
-		function procUpgletyleWidgetConfigSave(){
+        function procUpgletyleWidgetConfigSave(){
             if(!VirtualSite::administrator(true)) return new BaseObject(-1,'msg_is_not_administrator');
 			$args = new stdClass();
 
@@ -2484,147 +2481,117 @@
 		}
 
 		function procUpgletyleToolExtraMenuInsert(){
-            $menu = new stdClass();
-            $args = Context::getRequestVars();
-            $menu_name = trim(Context::get('menu_name'));
-			$menu_mid = Context::get('menu_mid');
-			
-			$oModuleModel = &getModel('module');
-			$oUpgletyleModel = &getModel('upgletyle');
-			$oModuleController = &getController('module');
-            $oDocumentController = &getController('document');
-			$config = $oUpgletyleModel->getModulePartConfig($this->module_srl);
-			
-            if($args->insert_type == "module_page"){
-            	$menu->type = 'module_page';
-				$module_type = Context::get('module_type');
-				if(!$menu_name || !$module_type || !$menu_mid) return new BaseObject(-1,'msg_invalid_request');
-	
-				$module_count = $oModuleModel->getModuleCount($this->site_srl, $module_type);
-				if($module_count >= $config->allow_service[$module_type]) return new BaseObject(-1,'msg_module_count_exceed');
-				$args->site_srl = $this->site_srl;
-				$args->mid = $menu_mid;
-				$args->browser_title = $menu_name;
-				$args->module = $module_type;
-				$output = $oModuleController->insertModule($args);
-				if(!$output->toBool()) return $output;
-            }else {
-            	$menu->type = 'text_page';
-				if(!$menu_name || !$menu_mid) return new BaseObject(-1,'msg_invalid_request');
-				
-				$module_count = $oModuleModel->getModuleCount($this->site_srl, 'page');
-				if($module_count >= $config->allow_service['page']) return new BaseObject(-1,'msg_module_count_exceed');
-	            	
-	            $output = $oDocumentController->insertDocument($args);
-				
-				$args->site_srl = $this->site_srl;
-				$args->mid = $menu_mid;
-				$args->browser_title = $menu_name;
-				$args->module = 'page';
-				$args->page_type = 'WIDGET';
-	            $args->content = '<img src="./common/tpl/images/widget_bg.jpg" class="zbxe_widget_output" widget="widgetContent" style="float: left; width: 100%;" body="" document_srl="'.$output->get('document_srl').'" widget_padding_left="0" widget_padding_right="0" widget_padding_top="0" widget_padding_bottom="0"  /> ';
-				$output = $oModuleController->insertModule($args);
-				if(!$output->toBool()) return $output;
+            $name = trim((string)Context::get('menu_name'));
+            $mid = Context::get('menu_mid');
+            $type = Context::get('insert_type') === 'module_page' ? 'module_page' : 'text_page';
+            $service = $type === 'text_page' ? 'page' : Context::get('module_type');
+            if(!$this->site_srl || $name === '' || !is_string($mid) || !isSiteID($mid) || !is_string($service)
+                || !preg_match('/^[a-z][a-z0-9_]*$/D',$service) || in_array($service,array('homepage','upgletyle'),true))
+                return new BaseObject(-1,'msg_invalid_request');
+
+            $models = getModel('module');
+            $config = getModel('upgletyle')->getModulePartConfig($this->module_srl);
+            $info = $models->getModuleInfoXml($service);
+            if(!$info || $info->category !== 'service' || empty($config->allow_service[$service])
+                || $models->getModuleCount($this->site_srl,$service) >= $config->allow_service[$service])
+                return new BaseObject(-1,'msg_module_count_exceed');
+            $module = (object)array('site_srl'=>$this->site_srl,'mid'=>$mid,'browser_title'=>$name,'module'=>$service);
+            if($service === 'page') $module->page_type = 'WIDGET';
+            $modules = getController('module');
+            $r = $modules->insertModule($module);
+            if(!$r->toBool()) return $r;
+            $id = $r->get('module_srl');
+            if($type === 'text_page') {
+                $document = (object)array('module_srl'=>$id,'title'=>$name,'content'=>Context::get('content'));
+                $uploadTarget = Context::get('document_srl');
+                if($uploadTarget) $document->document_srl = $uploadTarget;
+                $r = getController('document')->insertDocument($document);
+                if($r->toBool()) {
+                    $module = $models->getModuleInfoByModuleSrl($id);
+                    $module->content = '<img class="zbxe_widget_output" widget="widgetContent" document_srl="'.(int)$r->get('document_srl').'" />';
+                    $r = $modules->updateModule($module);
+                }
             }
-            
-			$menu->name = $menu_name;
-			$menu->site_srl = $this->site_srl;
-			$menu->module_srl = $output->get('module_srl');
-			$menu->list_order = $menu->module_srl;
-			$output = executeQuery('upgletyle.insertExtraMenu',$menu);
-		}
+            if($r->toBool()) {
+                $menu = (object)array('name'=>$name,'type'=>$type,'site_srl'=>$this->site_srl,'module_srl'=>$id,'list_order'=>$id);
+                $r = executeQuery('upgletyle.insertExtraMenu',$menu);
+            }
+            if(!$r->toBool()) $modules->onlyDeleteModule($id);
+            return $r;
+        }
 
-		function procUpgletyleToolExtraMenuUpdate(){
-                    $args = Context::getRequestVars();
-                    $menu_name = trim(Context::get('menu_name'));
-                    $menu_mid= Context::get('menu_mid');
-                    if(!$menu_name || !$menu_mid) return new BaseObject(-1,'msg_invalid_request');
+        private function ownedExtraMenu($mid) {
+            if(!$this->site_srl || !is_string($mid) || !isSiteID($mid)) return false;
+            $module = getModel('module')->getModuleInfoByMid($mid,$this->site_srl);
+            if(!$module || $module->site_srl != $this->site_srl || $module->module_srl == $this->module_srl) return false;
+            $r = executeQuery('upgletyle.getExtraMenu',(object)array('module_srl'=>$module->module_srl,'site_srl'=>$this->site_srl));
+            return $r->toBool() && $r->data ? $r->data : false;
+        }
 
-                    $oModuleModel = &getModel('module');
-                    $oDocumentModel = &getModel('document');
-                    $oDocumentController = &getController('document');
-                    $module_info = $oModuleModel->getModuleInfoByMid($menu_mid,$this->site_srl);
-                    if(!$module_info) return new BaseObject(-1,'msg_invalid_request');
-                    
-                    $buff = trim($module_info->content);
-                    $oXmlParser = new XmlParser();
-                    $xml_doc = $oXmlParser->parse(trim($buff));
-                    $document_srl = $xml_doc->img->attrs->document_srl;
-                    $args->document_srl = $document_srl;
-                    $oDocument = $oDocumentModel->getDocument($document_srl);
-                    $args->module_srl = $oDocument->module_srl;
-                    $args->category_srl = $oDocument->category_srl;
-                    $output = $oDocumentController->updateDocument($oDocument, $args);
-                    
-                    $args->name = $menu_name;
-                    $args->module_srl = $module_info->module_srl;
-                    $output = executeQuery('upgletyle.updateExtraMenuName',$args);
-		}
+        function procUpgletyleToolExtraMenuUpdate() {
+            $menu = $this->ownedExtraMenu(Context::get('menu_mid'));
+            $name = trim((string)Context::get('menu_name'));
+            if(!$menu || $name === '') return new BaseObject(-1,'msg_invalid_request');
+            if($menu->type === 'text_page') {
+                $module = getModel('module')->getModuleInfoByModuleSrl($menu->module_srl);
+                $parser = new XeXmlParser();
+                $xml = $parser->parse(trim($module->content));
+                $id = isset($xml->img->attrs->document_srl) ? $xml->img->attrs->document_srl : 0;
+                $document = getModel('document')->getDocument($id);
+                if(!$document->isExists() || ($document->get('module_srl') != $module->module_srl && $document->get('module_srl') != $this->module_srl))
+                    return new BaseObject(-1,'msg_invalid_request');
+                $args = (object)array('module_srl'=>$document->get('module_srl'),'document_srl'=>$id,'title'=>$name,'content'=>Context::get('content'));
+                $r = getController('document')->updateDocument($document,$args);
+                if(!$r->toBool()) return $r;
+            }
+            return executeQuery('upgletyle.updateExtraMenuName',(object)array('module_srl'=>$menu->module_srl,'name'=>$name));
+        }
 
-		function procUpgletyleToolExtraMenuDelete(){
-            $args = new stdClass();
-            $menu_mid = Context::get('menu_mid');
-			if(!$menu_mid) return new BaseObject(-1,'msg_invalid_request');
+        function procUpgletyleToolExtraMenuDelete() {
+            $menu = $this->ownedExtraMenu(Context::get('menu_mid'));
+            if(!$menu) return new BaseObject(-1,'msg_invalid_request');
+            $r = getController('module')->deleteModule($menu->module_srl,$this->site_srl);
+            return $r->toBool() ? executeQuery('upgletyle.deleteExtraMenu',$menu) : $r;
+        }
 
-            $oModuleModel = &getModel('module');
-			$oModuleController = &getController('module');
-
-			$module_info = $oModuleModel->getModuleInfoByMid($menu_mid, $this->site_srl);
-			if($module_info && $module_info->module_srl) $output = $oModuleController->deleteModule($module_info->module_srl);
-
-			$args->module_srl = $module_info->module_srl;
-			$output = executeQuery('upgletyle.deleteExtraMenu',$args);
-		}
-
-		function procUpgletyleToolExtraMenuSort(){
-			$args = new stdClass();
-			$menu_mids = Context::get('menu_mids');
-			if(!$menu_mids) return new BaseObject(-1,'msg_invalid_request');
-
-			$order = array();
-			$menu_mids = explode(',',$menu_mids);
-			foreach($menu_mids as $k => $mid){
-				$order[$mid] = $k;
-			}
-
-			$args->site_srl = $this->site_srl;
-			$output = executeQueryArray('upgletyle.getExtraMenus',$args);
-			if(!$output->toBool() || !$output->data) return $output;
-
-			foreach($output->data as $k => $menu){
-				$order[$menu->mid] = $menu;
-			}
-
-			$list_order = 0;
-			foreach($order as $menu){
-				if($list_order != $menu->list_order){
-					$args->module_srl = $menu->module_srl;
-					$args->list_order = $list_order;
-					$output = executeQuery('upgletyle.updateExtraMenuListOrder',$args);
-				}
-				$list_order++;
-			}
-		}
+        function procUpgletyleToolExtraMenuSort() {
+            $mids = Context::get('menu_mids');
+            if(!is_string($mids) || !$this->site_srl) return new BaseObject(-1,'msg_invalid_request');
+            $items = array();
+            foreach(explode(',',$mids) as $mid) {
+                $menu = $this->ownedExtraMenu($mid);
+                if(!$menu || isset($items[$mid])) return new BaseObject(-1,'msg_invalid_request');
+                $items[$mid] = $menu;
+            }
+            $order = 0;
+            foreach($items as $menu) {
+                $menu->list_order = $order++;
+                $r = executeQuery('upgletyle.updateExtraMenuListOrder',$menu);
+                if(!$r->toBool()) return $r;
+            }
+            return new BaseObject();
+        }
 
 		function procUpgletyleToolLive(){
 			$_SESSION['live'] = time();
 		}
 
 		function procUpgletylePluginConfigUpdate() {
+            $plugin = Context::get('remote_module');
+            $action = Context::get('remote_act');
+            if(!VirtualSite::administrator(true) || !$this->isInstalledUpgletylePlugin($plugin)
+                || !is_string($action) || !preg_match('/^proc[A-Za-z0-9_]+$/D',$action)) return new BaseObject(-1,'msg_not_permitted');
+            $definition = getModel('module')->getModuleActionXml($plugin);
+            $controller = getController($plugin);
+            if(!isset($definition->action->$action) || $definition->action->$action->type !== 'controller'
+                || !$controller || !is_callable(array($controller,$action))) return new BaseObject(-1,'msg_invalid_request');
+            $output = $controller->$action();
+            if($output instanceof BaseObject && !$output->toBool()) return $output;
+            $this->setMessage('success_updated');
+            $this->setRedirectUrl(getNotEncodedUrl('','vid',Context::get('vid'),'mid',$this->module_info->mid,'act','dispUpgletyleToolPluginConfig','plugin',$plugin));
+        }
 
-			$remote_module = Context::get('remote_module');
-			$remote_act = Context::get('remote_act');
-
-			$oRemoteController = &getController($remote_module);
-			$output = $oRemoteController->{$remote_act}();
-
-			$this->setMessage('success_updated');
-			$returnUrl = Context::get('success_return_url');
-			$this->setRedirectUrl($returnUrl);
-
-		}
-
-		function updateModuleSrlMinus($document_srl,$module_srl){
+        function updateModuleSrlMinus($document_srl,$module_srl){
 			$args = new stdClass();
 			
 			$args->document_srl = $document_srl;

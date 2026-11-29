@@ -79,15 +79,15 @@
 
 		<permission action="procUpgletyleToolLayoutConfigSkin" target="manager" />
 		<permission action="procUpgletyleToolLayoutConfigMobileSkin" target="manager" />
-		<permission action="procUpgletyleToolLayoutConfigEdit" target="admin" />
-		<permission action="procUpgletyleToolLayoutResetConfigSkin" target="admin" />
-		<permission action="procUpgletyleToolImportPrepare" target="admin" />
-		<permission action="procUpgletyleToolImport" target="admin" />
+		<permission action="procUpgletyleToolLayoutConfigEdit" target="root" />
+		<permission action="procUpgletyleToolLayoutResetConfigSkin" target="root" />
+		<permission action="procUpgletyleToolImportPrepare" target="root" />
+		<permission action="procUpgletyleToolImport" target="root" />
 		<permission action="procUpgletyleToolInit" target="manager" />
-		<permission action="procUpgletyleToolUserImageUpload" target="admin" />
-		<permission action="procUpgletyleToolUserImageDelete" target="admin" />
+		<permission action="procUpgletyleToolUserImageUpload" target="root" />
+		<permission action="procUpgletyleToolUserImageDelete" target="root" />
 		<permission action="procUpgletyleToolUserSkinExport" target="manager" />
-		<permission action="procUpgletyleToolUserSkinImport" target="admin" />
+		<permission action="procUpgletyleToolUserSkinImport" target="root" />
 		<permission action="procUpgletyleToolExtraMenuInsert" target="manager" />
 		<permission action="procUpgletyleToolExtraMenuDelete" target="manager" />
 		<permission action="procUpgletyleToolExtraMenuUpdate" target="manager" />
@@ -97,7 +97,7 @@
 		<permission action="procUpgletyleDeleteBlogApi" target="manager" />
 		<permission action="procUpgletyleToggleEnableAPI" target="manager" />
 		<permission action="procUpgletyleRequestExport" target="manager" />
-		<permission action="procUpgletyleExport" target="admin" />
+		<permission action="procUpgletyleExport" target="root" />
 		<permission action="procUpgletyleColorsetModify" target="manager" />
 		<permission action="procUpgletyleContentTagModify" target="manager" />
 		<permission action="procUpgletyleEnableRss" target="manager" />
@@ -105,7 +105,7 @@
 		<permission action="procUpgletyleTagDelete" target="manager" />
 		<permission action="procUpgletyleTagUpdate" target="manager" />
 		<permission action="procUpgletyleCommentItemDelete" target="manager" />
-		<permission action="procUpgletyleNotifyItemDelete" target="admin" />
+		<permission action="procUpgletyleNotifyItemDelete" target="root" />
 		<permission action="procUpgletyleCommentItemSetSecret" target="manager" />
 		<permission action="procUpgletyleTrackbackItemDelete" target="manager" />
 		<permission action="procUpgletyleDenyInsert" target="manager" />
@@ -126,19 +126,19 @@
 		<permission action="procUpgletyleGuestbookItemUpdate" target="manager" />
 		<permission action="procUpgletyleGuestbookItemsChangeSecret" target="manager" />
 		<permission action="procUpgletylePostSettingToggle" target="manager" />
-		<permission action="procUpgletyleAdminCreate" target="admin" />
-		<permission action="procUpgletyleAdminUpdate" target="admin" />
-		<permission action="procUpgletyleAdminDelete" target="admin" />
-		<permission action="procUpgletyleAdminExport" target="admin" />
-		<permission action="procUpgletyleAdminSwitch" target="admin" />
-		<permission action="procUpgletyleAdminInsertCustomMenu" target="admin" />
-		<permission action="procUpgletyleAdminDeleteBlogApiServices" target="admin" />
-		<permission action="procUpgletyleAdminInsertBlogApiServices" target="admin" />
-		<permission action="procUpgletyleAdminDeleteExportUpgletyle" target="admin" />
-		<permission action="procUpgletyleAdminInsertExtraMenuConfig" target="admin" />
-		<permission action="procUpgletylePluginConfigUpdate" target="admin" />
-		<permission action="procUpgletylePluginToggle" target="admin" />
-		<permission action="procUpgletyleWidgetConfigSave" target="admin" />
+		<permission action="procUpgletyleAdminCreate" target="root" />
+		<permission action="procUpgletyleAdminUpdate" target="root" />
+		<permission action="procUpgletyleAdminDelete" target="root" />
+		<permission action="procUpgletyleAdminExport" target="root" />
+		<permission action="procUpgletyleAdminSwitch" target="root" />
+		<permission action="procUpgletyleAdminInsertCustomMenu" target="root" />
+		<permission action="procUpgletyleAdminDeleteBlogApiServices" target="root" />
+		<permission action="procUpgletyleAdminInsertBlogApiServices" target="root" />
+		<permission action="procUpgletyleAdminDeleteExportUpgletyle" target="root" />
+		<permission action="procUpgletyleAdminInsertExtraMenuConfig" target="root" />
+		<permission action="procUpgletylePluginConfigUpdate" target="root" />
+		<permission action="procUpgletylePluginToggle" target="root" />
+		<permission action="procUpgletyleWidgetConfigSave" target="root" />
     </permissions>
     <actions>
         <action name="dispUpgletyle" type="view" index="true" />

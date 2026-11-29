@@ -9,6 +9,11 @@
 
     class upgletyle extends ModuleObject {
 
+        protected function isInstalledUpgletylePlugin($name) {
+            return is_string($name) && preg_match('/^upgletyle_plugin_[a-z0-9_]+$/D',$name)
+                && is_file(_XE_PATH_.'modules/'.$name.'/'.$name.'.class.php');
+        }
+
         /**
          * @berif default mid
          **/

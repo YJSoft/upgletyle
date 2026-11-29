@@ -14,6 +14,8 @@
         private $created_blog = 0;
 
         function init() {
+            if(strpos((string)$this->act,'procUpgletyleAdmin') === 0 && !VirtualSite::administrator(true))
+                return $this->stop('msg_is_not_administrator');
         }
 
         /**

@@ -18,6 +18,8 @@ Upgletyle Blogging Tool
 
 가상사이트 관리가 반영된 XE 코어 master에서 `modules/upgletyle`에 설치하고 관리자에서 모듈 업데이트를 실행하세요. 로컬 블로그, VID형 블로그, 도메인형 블로그를 지원합니다. 기존 블로그의 글과 사이트 번호는 그대로 사용합니다. [XE 코어](https://github.com/YJSoft/xe-core/tree/master)
 
+블로그에 게시판이나 별도 페이지를 추가하는 추가 메뉴는 VID 또는 도메인으로 분양한 블로그에서 관리합니다. 기본 사이트 안의 로컬 블로그에서 이 기능이 필요하면 업글타일 관리 화면에서 먼저 VID나 도메인을 지정하세요.
+
 공개 화면은 모듈에 설치된 스킨을 사용합니다. 이전 버전에서 웹 편집한 스킨은 파일을 백업한 뒤 운영자가 내용을 확인하고 `modules/upgletyle/custom_skins/<모듈 번호>/`에 설치하면 같은 블로그에 적용됩니다. 기존 첨부 파일의 URL은 유지됩니다. 최고관리자의 웹 템플릿 편집은 이 블로그 전용 디렉터리에 쓰기 권한이 있을 때 사용할 수 있습니다.
 
 원본의 GPLv2 본문은 LICENSE에, 기반이 된 XE-Textyle의 저작권 및 LGPL 고지는 LICENSE-Textyle에 보존했습니다. [XE-Textyle 원본](https://github.com/xpressengine/xe-module-textyle/tree/8f7c54889c9a242cf8110f4cd0927950dfa89c0e)

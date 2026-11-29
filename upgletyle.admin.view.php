@@ -11,6 +11,7 @@
          * @brief Initialization
          **/
         function init() {
+            if(!VirtualSite::administrator()) return $this->stop('msg_is_not_administrator');
             VirtualSite::enableManagementForms();
             $oUpgletyleModel = &getModel('upgletyle');
 

@@ -16,6 +16,8 @@
 
 			$act = Context::get('act');
 
+            if(strpos((string)$this->act,'dispUpgletyleToolExtraMenu') === 0 && empty(Context::get('site_module_info')->site_srl))
+                return $this->stop('msg_invalid_request');
             $oUpgletyleModel = &getModel('upgletyle');
             if(preg_match("/UpgletyleTool/",$this->act) || $oUpgletyleModel->isAttachedMenu($this->act) ) {
 				if(__DEBUG__)
@@ -1086,7 +1088,9 @@
 		function dispUpgletyleToolPluginConfig() {
 
 			$plugin = Context::get('plugin');
-            $oPluginView = &getView($plugin);
+            if(!$this->isInstalledUpgletylePlugin($plugin)) return new BaseObject(-1,'msg_invalid_request');
+            $oPluginView = getView($plugin);
+            if(!$oPluginView || !is_callable(array($oPluginView,'dispPluginConfig'))) return new BaseObject(-1,'msg_invalid_request');
 			$config = $oPluginView->dispPluginConfig();
 
             Context::set('config',$config);

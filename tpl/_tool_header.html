@@ -48,6 +48,7 @@
             {@
                 unset($_sel);
                 $_sub = $lang->upgletyle_second_menus[$key] ?: array();
+                if (!$has_material) unset($_sub['dispUpgletyleToolPostManageDeposit']);
                 $_attached = $custom_menu->attached_menu[$key] ?: array();
                 if($act==$val[0]||in_array($act,array_keys($_sub))) $_sel = "active";
                 if($_sel == 'active') $eq = $i;

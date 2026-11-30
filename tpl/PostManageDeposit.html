@@ -4,11 +4,12 @@
 <div class="wrap">
 				
     <div class="page-header">
-        <h4><i class="fa fa-archive"></i> {$lang->upgletyle_second_menus[1]['dispUpgletyleToolPostManageDeposit']} <small>수집한 글감을 확인합니다.</small></h4>
+        <h4><i class="fa fa-archive"></i> {$lang->upgletyle_second_menus[1]['dispUpgletyleToolPostManageDeposit']}</h4>
     </div>
 
 
-    <div class="row" style="margin-top:20px; margin-bottom:10px;">
+    <p cond="!$has_material">{$lang->upgletyle_material_unavailable}</p>
+    <div cond="$has_material" class="row" style="margin-top:20px; margin-bottom:10px;">
 
     <div class="col-md-4 col-md-push-8">
         <div class="section bookmarklet">
@@ -35,4 +36,5 @@
         <!--@end-->
     </div>
 
+</div>
 </div>

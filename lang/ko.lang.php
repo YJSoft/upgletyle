@@ -444,6 +444,8 @@
 	$lang->msg_input_homepage = '홈페이지를 입력해 주세요';
 	$lang->msg_confirm_delete_post = '임시저장글은 복구되지 않습니다. 삭제 하시겠습니까?';
 
+    $lang->upgletyle_material_unavailable = '이 블로그에는 글감 모듈이 설치되어 있지 않습니다. 새 글 쓰기에서 글을 작성할 수 있습니다.';
+    $lang->upgletyle_welcome_content = '블로그 관리 화면에서 새 글 쓰기를 열어 첫 글을 작성하세요. 저장한 글은 다시 편집할 수 있고, 발행하면 방문자에게 공개됩니다.';
     $lang->sample_title = '업글타일의 세계로 오신것을 환영합니다!';
     $lang->sample_tags = 'upgletyle ,  업글타일 ,  업글타일에디터 ,  글감수집기';
     $lang->msg_preparation = '준비중입니다';

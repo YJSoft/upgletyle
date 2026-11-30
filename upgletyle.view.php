@@ -12,7 +12,7 @@
          * @brief Initialization
          **/
         function init() {
-            VirtualSite::enableManagementForms();
+            $this->enableManagementForms();
 
 			$act = Context::get('act');
 
@@ -107,6 +107,7 @@
             $site_module_info = Context::get('site_module_info');
             $upgletyle = $oUpgletyleModel->getUpgletyle($site_module_info->index_module_srl);
             $custom_menu = $oUpgletyleModel->getUpgletyleCustomMenu();
+            Context::set('has_material', $oUpgletyleModel->hasMaterial());
 
             $info = Context::getDBInfo();
             if($info->use_mobile_vie=='Y'){
@@ -326,23 +327,9 @@
             Context::addJsFilter($this->module_path.'tpl/filter', 'save_post.xml');
 
             $oDocumentModel = &getModel('document');
-            $document_srl = Context::get('document_srl');
-            $material_srl = Context::get('material_srl');
-
-            if($document_srl){
-                $oDocument = $oDocumentModel->getDocument($document_srl,false,false);
-            }else{
-                $document_srl=0;
-                $oDocument = $oDocumentModel->getDocument(0);
-                if($material_srl){
-                    $oMaterialModel = &getModel('material');
-                    $output = $oMaterialModel->getMaterial($material_srl);
-                    if($output->data){
-                        $material_content = $output->data[0]->content;
-                        Context::set('material_content',$material_content);
-                    }
-                }
-            }
+            $document_srl = Context::get('document_srl') ?: 0;
+            $oDocument = $oDocumentModel->getDocument($document_srl, false, false);
+            Context::set('material_content', $this->getWritingMaterialContent($document_srl));
             $category_list = $oDocumentModel->getCategoryList($this->module_srl);
             Context::set('category_list',$category_list);
 
@@ -524,29 +511,35 @@
             Context::addJsFilter($this->module_path.'tpl/filter', 'update_allow.xml');
         }
 
-        /**
-         * @brief display upgletyle tool post manage deposit
-         **/
+        private function getWritingMaterialContent($document_srl) {
+            $material_srl = Context::get('material_srl');
+            if ($document_srl || !$material_srl || !VirtualSite::validNumber($material_srl) || !Context::get('has_material')) return null;
+
+            $material = getModel('material');
+            if (!$material) return null;
+            $result = $material->getMaterial($material_srl);
+            if (empty($result->data)) return null;
+            $item = is_array($result->data) ? reset($result->data) : $result->data;
+            return isset($item->content) ? $item->content : null;
+        }
+
         function dispUpgletyleToolPostManageDeposit(){
             $args = new stdClass();
-            $oMaterialModel = &getModel('material');
+            if (!Context::get('has_material')) return;
+            $oMaterialModel = getModel('material');
+            if (!$oMaterialModel) return $this->stop('upgletyle_material_unavailable');
 
             $page = Context::get('page');
             $logged_info = Context::get('logged_info');
             $args->page = $page;
             $args->member_srl = $logged_info->member_srl;
 
-            if($oMaterialModel) {
-                $output = $oMaterialModel->getMaterialList($args);
-                $bookmark_url = $oMaterialModel->getBookmarkUrl($logged_info->member_srl);
-
-                Context::set('page',$output->page_navigation->cur_page);
-                Context::set('bookmark_url',$bookmark_url);
-                Context::set('material_list',$output->data);
-                Context::set('page_navigation',$output->page_navigation);
-            } else {
-                Context::set('bookmark_url','#');
-            }
+            $output = $oMaterialModel->getMaterialList($args);
+            if (!$output->toBool()) return $output;
+            Context::set('page',$output->page_navigation->cur_page);
+            Context::set('bookmark_url',$oMaterialModel->getBookmarkUrl($logged_info->member_srl));
+            Context::set('material_list',$output->data);
+            Context::set('page_navigation',$output->page_navigation);
 
             Context::set('containerClassName','ece');
         }
@@ -1275,8 +1268,9 @@
             Context::addJsFilter($this->module_path.'tpl/filter', 'insert_config_postwrite.xml');
 
             $oEditorModel = &getModel('editor');
-            $editor_skin_list = $oEditorModel->getEditorSkinList();
+            $editor_skin_list = getModel('upgletyle')->getPostEditorSkinList();
             Context::set('editor_skin_list',$editor_skin_list);
+            Context::set('post_editor_skin', $this->upgletyle->getPostEditorSkin());
 
             $option->primary_key_name = 'module_srl';
             $option->content_key_name = 'post_prefix';
@@ -2297,6 +2291,7 @@
         }
         
         function dispUpgletyleToolExtraMenuInsert(){
+            $document_srl = 0;
             $args = new stdClass();
             $option = new stdClass();
             // set filter
@@ -2326,23 +2321,8 @@
             
 
             $oDocumentModel = &getModel('document');
-            $material_srl = Context::get('material_srl');
-
-            if($document_srl){
-                    $oDocument = $oDocumentModel->getDocument($document_srl,false,false);
-            }else{
-                    $document_srl=0;
-                    $oDocument = $oDocumentModel->getDocument(0);
-                    if($material_srl){
-                            $oMaterialModel = &getModel('material');
-                            $output = $oMaterialModel->getMaterial($material_srl);
-                            if($output->data){
-                                    $material_content = $output->data[0]->content;
-                                    Context::set('material_content',$material_content);
-                            }
-                    }
-
-            }
+            $oDocument = $oDocumentModel->getDocument($document_srl, false, false);
+            Context::set('material_content', $this->getWritingMaterialContent($document_srl));
 
             $oEditorModel = &getModel('editor');
             $option->skin = $this->upgletyle->getPostEditorSkin();

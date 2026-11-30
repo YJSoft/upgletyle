@@ -12,9 +12,11 @@ Upgletyle Blogging Tool
 /XE설치위치/modules/upgletyle/
 
 
-### XE 비공식 패치판 0.1.6
+### XE 비공식 패치판 0.1.7
 
 이 저장소의 `xe` 브랜치는 UPGLE의 업글타일 0.1.4에서 분기했습니다. YJSoft가 PHP 5.3~8.4 호환성과 XE의 사이트 번호 기반 분양·관리 동작을 정비했습니다. [원본 업글타일](https://github.com/upgle/upgletyle/tree/5ab0d91d9a0f77c968efd3b8e12303232fce1831)
+
+새 블로그는 사이트의 기본 편집기로 글을 작성합니다. 기존 블로그는 설치된 편집기를 계속 사용하며, 선택했던 스킨이 없어지면 사이트 기본 편집기로 열립니다. 단락편집기(`dreditor`)와 글감 모듈(`material`)은 선택 사항입니다. 글감 모듈이 있는 사이트에서만 관리 화면에 글감보관함이 표시됩니다.
 
 가상사이트 관리가 반영된 XE 코어 master의 쉬운설치에서 업글타일을 설치하거나 업데이트할 수 있습니다. 설치 경로는 `modules/upgletyle`입니다. 대시보드에 모듈 설치 또는 업데이트가 표시되면 실행하세요. 로컬 블로그, VID형 블로그, 도메인형 블로그를 지원합니다. 기존 블로그의 글과 사이트 번호는 그대로 사용합니다. [XE 코어](https://github.com/YJSoft/xe-core/tree/master)
 

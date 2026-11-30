@@ -13,6 +13,29 @@
         function init() {
         }
 
+        function hasMaterial() {
+            return is_file(_XE_PATH_.'modules/material/material.class.php') && is_file(_XE_PATH_.'modules/material/material.model.php');
+        }
+
+        function getPostEditorSkinList() {
+            static $skins = null;
+            if ($skins !== null) return $skins;
+            $skins = array();
+            foreach (getModel('editor')->getEditorSkinList() as $skin) {
+                $path = _XE_PATH_.'modules/editor/skins/'.$skin.'/';
+                if (is_file($path.ModuleObject::resolveTemplateFilename($path, 'editor'))) $skins[] = $skin;
+            }
+            return $skins;
+        }
+
+        function resolvePostEditorSkin($skin = null) {
+            $skins = $this->getPostEditorSkinList();
+            if (in_array($skin, $skins, true)) return $skin;
+            $default = getModel('editor')->getEditorConfig()->editor_skin;
+            if (in_array($default, $skins, true)) return $default;
+            return !$skins || in_array('ckeditor', $skins, true) ? 'ckeditor' : $skins[0];
+        }
+
         /**
          * @brief get upgletyle custom menu
          **/

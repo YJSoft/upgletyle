@@ -12,7 +12,7 @@
          **/
         function init() {
             if(!VirtualSite::administrator()) return $this->stop('msg_is_not_administrator');
-            VirtualSite::enableManagementForms();
+            $this->enableManagementForms();
             $oUpgletyleModel = &getModel('upgletyle');
 
             $this->setTemplatePath($this->module_path."/tpl/");

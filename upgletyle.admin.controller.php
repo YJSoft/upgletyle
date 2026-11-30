@@ -147,7 +147,7 @@
             $args->guestbook_list_count = $this->guestbook_list_count;
             $args->input_email = $this->input_email;//'R'; // Y, N
             $args->input_website = $this->input_website;//'R'; // Y, N
-            $args->post_editor_skin = $this->post_editor_skin;
+            $args->post_editor_skin = $oUpgletyleModel->resolvePostEditorSkin($this->post_editor_skin);
             $args->post_use_prefix = $this->post_use_prefix;
             $args->post_use_suffix = $this->post_use_suffix;
             $args->comment_editor_skin = 'xpresseditor';
@@ -209,7 +209,9 @@
             $doc->module_srl = $module_srl;
             $doc->title = Context::getLang('sample_title');
             $doc->tags = Context::getLang('sample_tags');
-            $doc->content = FileHandler::readFile($file);
+            $doc->content = $args->post_editor_skin === 'dreditor' && $oUpgletyleModel->hasMaterial()
+                ? FileHandler::readFile($file)
+                : '<p>'.htmlspecialchars(Context::getLang('upgletyle_welcome_content'), ENT_QUOTES, 'UTF-8').'</p>';
             $doc->member_srl = $member_info->member_srl;
             $doc->user_id = $member_info->user_id;
             $doc->user_name = $member_info->user_name;

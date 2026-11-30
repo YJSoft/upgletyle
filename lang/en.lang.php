@@ -471,6 +471,8 @@
 	$lang->msg_input_homepage = 'Input your homepage address';
 	$lang->msg_confirm_delete_post = 'Temporary saved posts cannot be recovered. Are you sure to delete it?';
 
+    $lang->upgletyle_material_unavailable = 'The writing materials module is unavailable on this blog. You can write a post from New Post.';
+    $lang->upgletyle_welcome_content = 'Choose New Post in your blog dashboard to start writing. Save a draft to edit it later, or publish it for your readers.';
     $lang->sample_title = 'Welcome to Upgletyle world!';
     $lang->sample_tags = 'Upgletyle, Upgletyle Editor, Writing Ingredients Collector';
     $lang->msg_preparation = 'In preparation';

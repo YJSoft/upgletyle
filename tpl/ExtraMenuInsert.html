@@ -63,9 +63,9 @@
 			
 			<!-- Upgletyle Editor -->
 			<input type="hidden" name="msg_close_before_write" value="{$lang->msg_close_before_write}" />
-			<input type="hidden" name="content" value="<!--@if($material_srl && $material_content)-->{htmlspecialchars($material_content)}<!--@else-->{$oDocument->getContentText()}<!--@end-->" />
+			<input type="hidden" name="content" value="<!--@if(isset($material_content))-->{htmlspecialchars($material_content)}<!--@else-->{$oDocument->getContentText()}<!--@end-->" />
 			<input type="hidden" name="document_srl" value="{$document_srl}" />
-			<!--@if($document_srl || $material_srl)-->
+			<!--@if($document_srl || isset($material_content))-->
 			<input type="hidden" name="_disable_autosaved" value="" />
 			<!--@end-->
 			{$editor}

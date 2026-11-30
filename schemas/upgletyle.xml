@@ -5,7 +5,7 @@
   <column name="upgletyle_content" type="varchar" size="250" default="" notnull="notnull" />
   <column name="profile_content" type="text"  notnull="notnull" />
   <column name="post_style" type="varchar" size="250" default="blog"  notnull="notnull" />
-  <column name="post_editor_skin" type="varchar" size="250" default="dreditor"  notnull="notnull" />
+  <column name="post_editor_skin" type="varchar" size="250" default="ckeditor" notnull="notnull" />
   <column name="post_list_count" type="number" size="2" default="30" notnull="notnull" />
   <column name="category_list_count" type="number" size="2" default="30" notnull="notnull" />
   <column name="comment_list_count" type="number" size="2" default="30"  notnull="notnull" />

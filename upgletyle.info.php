@@ -135,7 +135,7 @@
         }
         function getPostEditorSkin() {
             if(!$this->isExists()) return;
-            return $this->get('post_editor_skin');
+            return getModel('upgletyle')->resolvePostEditorSkin($this->get('post_editor_skin'));
         }
 
 

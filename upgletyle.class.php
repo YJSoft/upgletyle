@@ -9,6 +9,14 @@
 
     class upgletyle extends ModuleObject {
 
+        protected function enableManagementForms() {
+            VirtualSite::enableManagementForms();
+            if (Context::get('is_logged')) {
+                // Older XE cores read the token as soon as this script loads.
+                Context::loadFile(array('./modules/module/tpl/js/virtual_site_forms.js', 'body', '', 0));
+            }
+        }
+
         protected function isInstalledUpgletylePlugin($name) {
             return is_string($name) && preg_match('/^upgletyle_plugin_[a-z0-9_]+$/D',$name)
                 && is_file(_XE_PATH_.'modules/'.$name.'/'.$name.'.class.php');
@@ -36,8 +44,8 @@
         // guestbook and comment input require
         var $input_email = 'R';//,'Y','N;
         var $input_website = 'R';//'Y','N';
-        var $post_editor_skin = "dreditor";
 
+        var $post_editor_skin = null;
         var $post_use_prefix = 'Y';//'Y','N';
         var $post_use_suffix = 'Y';//'Y','N';
 

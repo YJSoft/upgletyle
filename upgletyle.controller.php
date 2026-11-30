@@ -236,7 +236,7 @@
 
             $editor_config = $oEditorModel->getEditorConfig($module_srl);
 
-            $editor_config->editor_skin = 'dreditor';
+            $editor_config->editor_skin = getModel('upgletyle')->getUpgletyle($module_srl)->getPostEditorSkin();
             $editor_config->content_style = 'default';
             $editor_config->content_font = null;
             $editor_config->comment_editor_skin = $comment_editor_skin;
@@ -1541,7 +1541,9 @@
 
             $vars = Context::getRequestVars();
 
-            $args->post_editor_skin = $vars->post_editor_skin ? $vars->post_editor_skin : $vars->etc_post_editor_skin;
+            // Older settings forms send the selected skin in etc_post_editor_skin.
+            $skin = !empty($vars->post_editor_skin) ? $vars->post_editor_skin : (isset($vars->etc_post_editor_skin) ? $vars->etc_post_editor_skin : null);
+            $args->post_editor_skin = getModel('upgletyle')->resolvePostEditorSkin($skin);
             $args->post_use_prefix = $vars->post_use_prefix =='Y' ? 'Y' : 'N';
             $args->post_use_suffix = $vars->post_use_suffix =='Y' ? 'Y' : 'N';
             $args->post_prefix = $vars->post_prefix;
